@@ -1113,3 +1113,83 @@ body {
         grid-column: auto;
     }
 }
+
+/* Native gesture protection and look sensitivity */
+
+#app:not(.garden-menu-open) #game-viewport,
+#app:not(.garden-menu-open) #game-viewport canvas,
+#app:not(.garden-menu-open) .movement-joystick {
+    touch-action: none;
+    overscroll-behavior: none;
+}
+
+#app:not(.garden-menu-open) button {
+    touch-action: manipulation;
+}
+
+.garden-sensitivity-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.garden-sensitivity-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#look-sensitivity-value {
+    min-width: 64px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #e3edc9;
+    color: #355d43;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 900;
+}
+
+#look-sensitivity {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    accent-color: #548e3c;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+.garden-sensitivity-labels {
+    display: flex;
+    justify-content: space-between;
+    color: #355d43;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#look-save-status {
+    min-height: 16px;
+    text-align: center;
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+    .garden-sensitivity-row {
+        gap: 6px;
+    }
+}
+
+/* Rare crop inventory and shop presentation */
+
+#farm-golden-carrots,
+#shop-golden-carrots {
+    color: #ffdf70;
+    font-weight: 900;
+}
+
+.farm-shop-card button.farm-shop-golden:not(:disabled) {
+    background: #f5ce4e;
+    border-color: #c79523;
+    color: #59400b;
+}

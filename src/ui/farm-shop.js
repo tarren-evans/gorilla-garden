@@ -1,13 +1,16 @@
 import {
     ECONOMY_SETTINGS,
     getSeedOffer,
-    getCarrotSaleValue
+    getCarrotSaleValue,
+    getProduceSaleValue
 } from '../gameplay/economy.js';
 
 export function createFarmShopUI({
     app,
     state,
     getExpansion,
+    onExpand = () => false,
+    getVegetables = () => null,
     seedCapacity,
     onChange,
     onTransaction
@@ -37,6 +40,7 @@ export function createFarmShopUI({
                 <strong id="shop-coins"></strong>
                 <span id="shop-seeds"></span>
                 <span id="shop-carrots"></span>
+                <span id="shop-golden-carrots"></span>
             </div>
 
             <div class="farm-shop-grid">
@@ -67,8 +71,14 @@ export function createFarmShopUI({
                         Sell 1 Carrot
                     </button>
 
+                    <button type="button"
+                        class="farm-shop-golden"
+                        data-shop-action="sell-golden">
+                        Sell Golden Carrot - 100 Coins
+                    </button>
+
                     <button type="button" data-shop-action="sell-all">
-                        Sell All Carrots
+                        Sell All Produce
                     </button>
                 </section>
 
@@ -111,6 +121,7 @@ export function createFarmShopUI({
         'coins',
         'seeds',
         'carrots',
+        'golden-carrots',
         'objective',
         'objective-bar',
         'funds',
@@ -129,6 +140,11 @@ export function createFarmShopUI({
         buttons[button.dataset.shopAction] = button;
     }
 
+    const vegetableCards = document.createElement('section');
+    vegetableCards.className='farm-shop-card';
+    vegetableCards.innerHTML='<h3>Vegetable Seeds and Produce</h3>'+['lettuce','tomato'].map(c=>'<p data-stock="'+c+'"></p><button type="button" data-shop-action="buy-'+c+'">Buy '+c+' seed</button><button type="button" data-shop-action="sell-'+c+'">Sell '+c+'</button>').join('');
+    overlay.querySelector('.farm-shop-grid').appendChild(vegetableCards);
+    for(const b of vegetableCards.querySelectorAll('button')) buttons[b.dataset.shopAction]=b;
     let opened = false;
     let previousFocus = null;
 
@@ -143,10 +159,32 @@ export function createFarmShopUI({
 
         const inventory = state.snapshot();
         const expansion = getExpansion();
+        const veg=getVegetables();
+        vegetableCards.hidden=!veg;
+        for(const [crop,cost,value] of [['lettuce',4,18],['tomato',5,25]]) {
+            const v=veg?.[crop];
+            const buy=buttons['buy-'+crop], sell=buttons['sell-'+crop];
+            buy.disabled=!v||inventory.coins<cost||v.seeds>=seedCapacity;
+            sell.disabled=!v||v.produce<1;
+            buy.textContent='Buy '+crop+' seed - '+cost+' Coins';
+            sell.textContent='Sell '+crop+' - '+value+' Coins';
+            vegetableCards.querySelector('[data-stock="'+crop+'"]').textContent=v?crop+': '+v.seeds+' seeds / '+v.produce+' produce':'';
+        }
 
         setText(elements.coins, `${inventory.coins} Coins`);
+        elements.coins.style.display='inline-flex'; elements.coins.style.alignItems='center';
+        if(!elements.coins.previousElementSibling?.classList.contains('camcam-coin')) {
+            const coin=document.createElement('span'); coin.className='camcam-coin'; coin.textContent='C\u00b3';
+            coin.style.cssText='display:inline-grid;place-items:center;width:2em;height:2em;border:3px solid #bd791e;border-radius:50%;background:linear-gradient(135deg,#fff0a0,#e5a42b);color:#75420c;font-weight:900;box-shadow:inset 0 0 0 2px #ffe19a';
+            elements.coins.before(coin);
+        }
         setText(elements.seeds, `Seeds: ${inventory.seeds}`);
         setText(elements.carrots, `Carrots: ${inventory.carrots}`);
+
+        setText(
+            elements['golden-carrots'],
+            `Golden: ${inventory.goldenCarrots}`
+        );
 
         const single = getSeedOffer(1);
         const bundle = getSeedOffer(5);
@@ -165,14 +203,20 @@ export function createFarmShopUI({
         buttons['sell-one'].disabled =
             inventory.carrots < 1;
 
+        buttons['sell-golden'].disabled =
+            inventory.goldenCarrots < 1;
+
         buttons['sell-all'].disabled =
-            inventory.carrots < 1;
+            inventory.carrots + inventory.goldenCarrots < 1;
 
         setText(
             buttons['sell-all'],
-            inventory.carrots > 0
-                ? `Sell All - ${getCarrotSaleValue(inventory.carrots)} Coins`
-                : 'Sell All Carrots'
+            inventory.carrots + inventory.goldenCarrots > 0
+                ? `Sell All - ${getProduceSaleValue(
+                    inventory.carrots,
+                    inventory.goldenCarrots
+                )} Coins`
+                : 'Sell All Produce'
         );
 
         const objective = expansion.objectives[0];
@@ -216,13 +260,11 @@ export function createFarmShopUI({
             expansion.alreadyUnlocked
                 ? 'Already Unlocked'
                 : expansion.eligible
-                    ? 'Ready - Expansion Coming Soon'
+                    ? `Unlock for ${expansion.cost} Coins`
                     : `Unlock for ${expansion.cost} Coins`
         );
 
-        // Purchases remain disabled until saving and
-        // actual world unlocking are integrated.
-        buttons.expand.disabled = true;
+        buttons.expand.disabled = !expansion.eligible;
     }
 
     function open() {
@@ -269,6 +311,13 @@ export function createFarmShopUI({
         let message = '';
         let changed = false;
 
+        if (/^(buy|sell)-(lettuce|tomato)$/.test(action)) {
+            if (!getVegetables()) return false;
+            const [verb,crop]=action.split('-');
+            const result=verb==='buy'?state.buyVegetableSeeds(crop,1):state.sellVegetables(crop,1);
+            setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
+            refresh(); if(result)onTransaction(); return Boolean(result);
+        }
         switch (action) {
             case 'buy-one':
             case 'buy-five': {
@@ -296,10 +345,13 @@ export function createFarmShopUI({
             }
 
             case 'sell-one':
+            case 'sell-golden':
             case 'sell-all': {
                 const earned = action === 'sell-one'
                     ? state.sellCarrots(1)
-                    : state.sellAllCarrots();
+                    : action === 'sell-golden'
+                        ? state.sellGoldenCarrots(1)
+                        : state.sellAllCarrots();
 
                 changed = earned > 0;
 
@@ -310,6 +362,10 @@ export function createFarmShopUI({
                 break;
             }
 
+            case 'expand':
+                changed = onExpand();
+                message = changed ? 'New Farm Unlocked!' : 'Purchase could not be saved. Try again.';
+                break;
             default:
                 return false;
         }

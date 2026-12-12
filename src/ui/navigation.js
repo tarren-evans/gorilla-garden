@@ -1,4 +1,5 @@
 import { FARM_DEFINITIONS } from '../data/farms.js';
+import { LOOK_SETTINGS } from '../data/preferences.js';
 
 export const SCREENS = Object.freeze({
     HOME: 'home',
@@ -9,9 +10,9 @@ export const SCREENS = Object.freeze({
     NEW_ADVENTURE: 'new-adventure'
 });
 
-export function createNavigationState() {
+export function createNavigationState(hasSavedAdventure = false) {
     let screen = SCREENS.HOME;
-    let started = false;
+    let started = hasSavedAdventure === true;
 
     function navigate(next) {
         if (!Object.values(SCREENS).includes(next)) {
@@ -74,11 +75,13 @@ function formatName(value) {
 export function createGameNavigation({
     app,
     world,
+    preferences,
+    hasSavedAdventure = false,
     onEnterGame,
     onLeaveGame,
     onNewAdventure
 }) {
-    const state = createNavigationState();
+    const state = createNavigationState(hasSavedAdventure);
     const catalog = getCollectionCatalog();
 
     const overlay = document.createElement('section');
@@ -158,7 +161,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.1 // FIRST HARVEST
+                        v0.0.2 // GROWING ADVENTURE
                     </div>
                 </div>
             </div>
@@ -251,6 +254,47 @@ export function createGameNavigation({
                     <span class="garden-setting-status">Available</span>
                 </div>
 
+                <div class="garden-setting-row garden-sensitivity-row">
+                    <div class="garden-sensitivity-heading">
+                        <div>
+                            <strong>Look Sensitivity</strong>
+                            <small>How quickly you look around in first person</small>
+                        </div>
+
+                        <output
+                            id="look-sensitivity-value"
+                            for="look-sensitivity"
+                        >${Math.round(
+                            preferences.getLookSensitivity() * 100
+                        )}%</output>
+                    </div>
+
+                    <input
+                        id="look-sensitivity"
+                        type="range"
+                        min="${LOOK_SETTINGS.minimum * 100}"
+                        max="${LOOK_SETTINGS.maximum * 100}"
+                        step="${LOOK_SETTINGS.step * 100}"
+                        value="${Math.round(
+                            preferences.getLookSensitivity() * 100
+                        )}"
+                        aria-label="First-person look sensitivity"
+                    >
+
+                    <div class="garden-sensitivity-labels">
+                        <span>Slower</span>
+                        <span>Faster</span>
+                    </div>
+
+                    ${button(
+                        'Reset to Default',
+                        'reset-look',
+                        'secondary'
+                    )}
+
+                    <small id="look-save-status" role="status"></small>
+                </div>
+
                 <div class="garden-setting-row">
                     <div>
                         <strong>Screen Orientation</strong>
@@ -341,12 +385,55 @@ export function createGameNavigation({
         return true;
     }
 
+    function refreshSensitivityControls(showStatus = false) {
+        const slider = overlay.querySelector('#look-sensitivity');
+        const output = overlay.querySelector('#look-sensitivity-value');
+        const status = overlay.querySelector('#look-save-status');
+
+        const percentage = Math.round(
+            preferences.getLookSensitivity() * 100
+        );
+
+        if (slider) slider.value = String(percentage);
+        if (output) output.textContent = `${percentage}%`;
+
+        if (status && showStatus) {
+            status.textContent = preferences.isPersistent()
+                ? 'Preference saved!'
+                : 'Applied for this session. Storage unavailable.';
+        }
+    }
+
+    overlay.addEventListener('input', event => {
+        if (
+            state.getScreen() !== SCREENS.SETTINGS ||
+            event.target.id !== 'look-sensitivity'
+        ) {
+            return;
+        }
+
+        preferences.setLookSensitivity(
+            Number(event.target.value) / 100
+        );
+
+        refreshSensitivityControls(true);
+    });
+
     overlay.addEventListener('click', event => {
         const target = event.target.closest('button[data-action]');
 
         if (!target || !overlay.contains(target)) return;
 
         const action = target.dataset.action;
+
+        if (action === 'reset-look') {
+            if (state.getScreen() === SCREENS.SETTINGS) {
+                preferences.resetLookSensitivity();
+                refreshSensitivityControls(true);
+            }
+
+            return;
+        }
 
         if (action === 'confirm-new') {
             onNewAdventure();

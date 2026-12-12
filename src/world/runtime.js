@@ -15,6 +15,7 @@ import { createGardenProps } from './props.js';
 import { createFarmShop } from './shop.js';
 import { createWorldCollisions } from './collisions.js';
 import { createVegetableFarm, createFarmPath } from './expansion.js';
+import { createExpansionGate } from './gate.js';
 import { createConnectedNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -44,7 +45,7 @@ export function createWorldRuntime(scene, options = {}) {
     const garden = createGarden(
         terrainRoot,
         level,
-        options.testExpansion === true ? { east: 2 } : {}
+        { east: 2 }
     );
 
     garden.group.name = 'Farm 01 - My First Garden';
@@ -80,26 +81,51 @@ export function createWorldRuntime(scene, options = {}) {
     let movementBounds = garden.bounds;
     let expansion = null;
 
-    if (options.testExpansion === true) {
-        const secondFarm = createVegetableFarm(terrainRoot);
-        const path = createFarmPath(terrainRoot);
+    const gate = createExpansionGate(terrainRoot);
+    const movementBoundsView = Object.freeze({
+        get minX() { return movementBounds.minX; },
+        get maxX() { return movementBounds.maxX; },
+        get minZ() { return movementBounds.minZ; },
+        get maxZ() { return movementBounds.maxZ; }
+    });
+    const navigationView = Object.freeze({
+        isBlocked(x, z) { return navigation.isBlocked(x, z); },
+        move(x, z, dx, dz, limits) {
+            return navigation.move(x, z, dx, dz, expansion && gate.isOpen()
+                ? limits : { minX: -10.8, maxX: 10.8, minZ: -10.8, maxZ: 10.8 });
+        }
+    });
+    function prepareExpansion() {
+        if (expansion) return null;
+        const staging = new THREE.Group();
+        const secondFarm = createVegetableFarm(staging);
+        const path = createFarmPath(staging);
+        const connected = createConnectedNavigation(firstFarm, secondFarm, path.connection);
+        return { staging, secondFarm, path, connected };
+    }
+    function commitExpansion(prepared, animate = true) {
+        if (!prepared || expansion) return false;
+        const { staging, secondFarm, path, connected } = prepared;
+        terrainRoot.add(staging);
 
         state.unlock(2);
         loadedFarms.set(2, secondFarm);
 
-        navigation = createConnectedNavigation(
-            firstFarm,
-            secondFarm,
-            path.connection
-        );
-
-        movementBounds = navigation.bounds;
+        movementBounds = connected.bounds;
+        gate.open(animate);
+        if (!animate) navigation = connected;
 
         expansion = Object.freeze({
             secondFarm,
-            path
+            path, connected
         });
+        return true;
     }
+    function update(delta) {
+        gate.update(delta);
+        if (expansion && gate.isOpen()) navigation = expansion.connected;
+    }
+    if (options.testExpansion === true) commitExpansion(prepareExpansion(), false);
 
     function getLoadedFarm(id) {
         getFarmTile(id);
@@ -140,9 +166,12 @@ export function createWorldRuntime(scene, options = {}) {
         player: props.player,
         avatar: props.avatar,
         firstFarm,
-        navigation,
-        movementBounds,
-        expansion,
+        navigation: navigationView,
+        movementBounds: movementBoundsView,
+        get expansion() { return expansion; },
+        prepareExpansion,
+        commitExpansion,
+        update,
         getLoadedFarm,
         getLoadedFarmIds,
         getCurrentFarm,

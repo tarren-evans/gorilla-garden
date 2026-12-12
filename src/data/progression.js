@@ -1,5 +1,5 @@
 const definitions = [
-    [1, 50, [['carrots', 3, 'Harvest carrots']]],
+    [1, 50, [['carrots', 15, 'Harvest carrots']]],
     [2, 100, [['vegetables', 10, 'Harvest vegetables']]],
     [3, 175, [['berries', 15, 'Harvest berries']]],
     [4, 250, [['fruit', 20, 'Harvest fruit']]],

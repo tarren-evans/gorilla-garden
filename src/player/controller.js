@@ -32,10 +32,10 @@ export function createPlayerController(
     }
 
     const limits = {
-        minX: bounds.minX + settings.boundaryClearance,
-        maxX: bounds.maxX - settings.boundaryClearance,
-        minZ: bounds.minZ + settings.boundaryClearance,
-        maxZ: bounds.maxZ - settings.boundaryClearance
+        get minX() { return bounds.minX + settings.boundaryClearance; },
+        get maxX() { return bounds.maxX - settings.boundaryClearance; },
+        get minZ() { return bounds.minZ + settings.boundaryClearance; },
+        get maxZ() { return bounds.maxZ - settings.boundaryClearance; }
     };
 
     function stop() {

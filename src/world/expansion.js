@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { createGarden } from './garden.js';
+import { createVegetableVisual } from './vegetable-visuals.js';
 import { getLevelConfig } from '../data/levels.js';
 import { getFarmDefinition } from '../data/farms.js';
 import { getFarmTile } from './registry.js';
@@ -86,6 +87,9 @@ export function createVegetableFarm(parent) {
         const z = plot.z;
 
         plot.cropType = index < 3 ? 'tomato' : 'lettuce';
+        plot.id = `farm-2-plot-${index + 1}`;
+        plot.group.name = plot.id;
+        plot.vegetableVisual = createVegetableVisual(plot);
 
         solid(
             `plot-${index + 1}`,
@@ -133,6 +137,21 @@ export function createVegetableFarm(parent) {
 
     solid('tool-shed', -2.35, 2.35, -10.55, -6.65);
 
+    // Water station: same interaction location as the shared refill service.
+    const waterStation = new THREE.Group();
+    waterStation.name = 'Farm 02 Water Station';
+    waterStation.position.set(-9, 0, 1);
+    garden.group.add(waterStation);
+    box(1.25, .22, 1.25, 0x98683d, 0, .21, 0, waterStation);
+    box(1.1, .85, 1.1, 0xb77b42, 0, .75, 0, waterStation);
+    for (const y of [.43, 1.02]) box(1.17, .12, 1.17, 0x805332, 0, y, 0, waterStation);
+    box(.88, .035, .88, 0x59caff, 0, 1.19, 0, waterStation);
+    for (const side of [-1,1]) {
+        box(.12,.17,1.15,0xe0ad69,side*.53,1.24,0,waterStation);
+        box(1.15,.17,.12,0xe0ad69,0,1.24,side*.53,waterStation);
+    }
+    solid('water-station', -9.65, -8.35, .35, 1.65);
+
     // Decorative flower clusters.
     for (const [x, z] of [
         [-9, -8], [9, -8],
@@ -157,6 +176,19 @@ export function createVegetableFarm(parent) {
         definition,
         level,
         garden,
+        syncVegetableVisuals(snapshot) {
+            const byId = new Map(snapshot.plots.map(plot => [plot.id, plot]));
+            for (const plot of garden.plots) {
+                const state = byId.get(plot.id);
+                if (!state || state.crop !== plot.cropType || !['empty','planted','sprout','growing','mature'].includes(state.stage)) {
+                    throw new Error(`Invalid vegetable visual state: ${plot.id}`);
+                }
+            }
+            for (const plot of garden.plots) plot.vegetableVisual.setStage(byId.get(plot.id).stage);
+        },
+        vegetablePlots: Object.freeze(Object.fromEntries(
+            garden.plots.map(plot => [plot.id, plot.cropType])
+        )),
         obstacles
     };
 }

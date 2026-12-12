@@ -1,6 +1,7 @@
 export const ECONOMY_SETTINGS = Object.freeze({
     startingCoins: 25,
     carrotSalePrice: 10,
+    goldenCarrotSalePrice: 100,
     singleSeedPrice: 2,
     seedBundleQuantity: 5,
     seedBundlePrice: 8,
@@ -31,6 +32,26 @@ export function getCarrotSaleValue(quantity) {
     }
 
     const value = quantity * ECONOMY_SETTINGS.carrotSalePrice;
+
+    return Number.isSafeInteger(value) ? value : 0;
+}
+
+export function getProduceSaleValue(
+    carrots = 0,
+    goldenCarrots = 0
+) {
+    if (
+        !Number.isSafeInteger(carrots) ||
+        !Number.isSafeInteger(goldenCarrots) ||
+        carrots < 0 ||
+        goldenCarrots < 0
+    ) {
+        return 0;
+    }
+
+    const value =
+        carrots * ECONOMY_SETTINGS.carrotSalePrice +
+        goldenCarrots * ECONOMY_SETTINGS.goldenCarrotSalePrice;
 
     return Number.isSafeInteger(value) ? value : 0;
 }

@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {
+    LOOK_SETTINGS,
+    calculateLookDelta
+} from '../data/preferences.js';
 
 export function createCameraSystem({
     overhead,
@@ -6,11 +10,23 @@ export function createCameraSystem({
     avatar,
     viewport,
     button,
-    onChange
+    onChange,
+    getLookSensitivity = () => LOOK_SETTINGS.defaultValue
 }) {
     const firstPerson = new THREE.PerspectiveCamera(
-        68, 1, 0.08, 150
+        LOOK_SETTINGS.fieldOfView, 1, 0.08, 150
     );
+
+    function enforceFirstPersonProjection() {
+        if (
+            firstPerson.zoom !== 1 ||
+            firstPerson.fov !== LOOK_SETTINGS.fieldOfView
+        ) {
+            firstPerson.zoom = 1;
+            firstPerson.fov = LOOK_SETTINGS.fieldOfView;
+            firstPerson.updateProjectionMatrix();
+        }
+    }
 
     const target = new THREE.Vector3();
     const overheadOffset = overhead.position.clone();
@@ -118,6 +134,8 @@ export function createCameraSystem({
             return;
         }
 
+        enforceFirstPersonProjection();
+
         firstPerson.position.set(
             player.position.x,
             player.position.y + 1.85,
@@ -152,6 +170,8 @@ export function createCameraSystem({
         overhead.updateProjectionMatrix();
 
         firstPerson.aspect = aspect;
+        firstPerson.zoom = 1;
+        firstPerson.fov = LOOK_SETTINGS.fieldOfView;
         firstPerson.updateProjectionMatrix();
     }
 
@@ -161,6 +181,8 @@ export function createCameraSystem({
         mode = mode === 'overhead'
             ? 'first-person'
             : 'overhead';
+
+        enforceFirstPersonProjection();
 
         avatar.visible = mode !== 'first-person';
 
@@ -177,9 +199,58 @@ export function createCameraSystem({
         onChange();
     }
 
+    function exportSave() {
+        return {
+            mode,
+            yaw,
+            pitch
+        };
+    }
+
+    function restoreSave(data) {
+        if (
+            !data ||
+            !['overhead', 'first-person'].includes(data.mode) ||
+            !Number.isFinite(data.yaw) ||
+            !Number.isFinite(data.pitch)
+        ) {
+            return false;
+        }
+
+        clearLook();
+
+        mode = data.mode;
+        yaw = data.yaw % (Math.PI * 2);
+
+        pitch = THREE.MathUtils.clamp(
+            data.pitch, -1.15, 1.15
+        );
+
+        avatar.visible = mode !== 'first-person';
+
+        button.textContent = mode === 'first-person'
+            ? 'Overhead'
+            : 'First Person';
+
+        button.setAttribute(
+            'aria-pressed',
+            String(mode === 'first-person')
+        );
+
+        recenterOnPlayer();
+        enforceFirstPersonProjection();
+        update();
+
+        return true;
+    }
+
     viewport.addEventListener('pointerdown', event => {
         if (mode !== 'first-person') return;
-        if (pointerId !== null) return;
+
+        if (pointerId !== null) {
+            event.preventDefault();
+            return;
+        }
 
         if (
             event.pointerType === 'mouse' &&
@@ -217,10 +288,16 @@ export function createCameraSystem({
         lastX = event.clientX;
         lastY = event.clientY;
 
-        yaw -= dx * 0.0045;
+        const look = calculateLookDelta(
+            dx,
+            dy,
+            getLookSensitivity()
+        );
+
+        yaw += look.yaw;
 
         pitch = THREE.MathUtils.clamp(
-            pitch - dy * 0.004,
+            pitch + look.pitch,
             -1.15,
             1.15
         );
@@ -252,6 +329,8 @@ export function createCameraSystem({
         resize,
         update,
         clearLook,
-        toggle
+        toggle,
+        exportSave,
+        restoreSave
     };
 }

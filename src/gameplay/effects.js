@@ -30,6 +30,8 @@ export function createFarmingEffects(parent) {
         gold: new THREE.MeshBasicMaterial({
             color: 0xffdc54
         }),
+        tomato: new THREE.MeshLambertMaterial({color: 0xd94332}),
+        goldenCarrot: new THREE.MeshLambertMaterial({color: 0xffd447}),
         carrot: new THREE.MeshLambertMaterial({
             color: 0xf28a26
         }),
@@ -71,6 +73,23 @@ export function createFarmingEffects(parent) {
     // A small reusable pool of harvested carrot models.
     for (let i = 0; i < 9; i++) {
         const model = new THREE.Group();
+        model.name = 'Harvest animation';
+        const carrot = new THREE.Group();
+        const lettuce = new THREE.Group();
+        const tomato = new THREE.Group();
+        model.add(carrot, lettuce, tomato);
+        function piece(parent, mat, w,h,d,x,y,z,angle=0) {
+            const mesh = new THREE.Mesh(geometry, mat);
+            mesh.scale.set(w,h,d); mesh.position.set(x,y,z); mesh.rotation.y=angle;
+            parent.add(mesh);
+        }
+        piece(lettuce, materials.leaf,.48,.36,.48,0,.1,0);
+        for(let j=0;j<8;j++) {
+            const a=j*Math.PI/4;
+            piece(lettuce,materials.leaf,.32,.18,.45,Math.sin(a)*.23,.02,Math.cos(a)*.23,a);
+        }
+        piece(tomato,materials.tomato,.52,.48,.52,0,0,0);
+        piece(tomato,materials.leaf,.25,.06,.25,0,.25,0);
 
         const body = new THREE.Mesh(
             geometry,
@@ -78,7 +97,7 @@ export function createFarmingEffects(parent) {
         );
 
         body.scale.set(0.38, 0.68, 0.38);
-        model.add(body);
+        carrot.add(body);
 
         for (const angle of [-0.45, 0, 0.45]) {
             const leaf = new THREE.Mesh(
@@ -94,14 +113,14 @@ export function createFarmingEffects(parent) {
             );
 
             leaf.rotation.z = -angle;
-            model.add(leaf);
+            carrot.add(leaf);
         }
 
         model.visible = false;
         root.add(model);
 
         harvests.push({
-            model,
+            model, carrot, lettuce, tomato, body,
             active: false,
             age: 0,
             origin: new THREE.Vector3()
@@ -215,10 +234,14 @@ export function createFarmingEffects(parent) {
         }
     }
 
-    function harvest(x, z) {
+    function harvest(x, z, crop = 'carrot') {
         const entry = harvests.find(item => !item.active);
 
         if (entry) {
+            entry.carrot.visible = crop === 'carrot' || crop === 'goldenCarrot';
+            entry.body.material = crop === 'goldenCarrot' ? materials.goldenCarrot : materials.carrot;
+            entry.lettuce.visible = crop === 'lettuce';
+            entry.tomato.visible = crop === 'tomato';
             entry.active = true;
             entry.age = 0;
             entry.origin.set(x, 0.72, z);

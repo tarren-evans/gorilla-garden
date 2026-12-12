@@ -8,7 +8,17 @@ import { createPlayerAnimation } from './player/animation.js';
 import { createCameraSystem } from './player/camera.js';
 import { createOverheadControls } from './player/overhead-controls.js';
 import { createGameNavigation } from './ui/navigation.js';
-import { createFarmingSystem } from './gameplay/farming.js';
+import {
+    createFarmingSystem,
+    validateFarmingSave, validateVegetableSave
+} from './gameplay/farming.js';
+
+import {
+    SAVE_SETTINGS,
+    createAdventureStore,
+    getOfflineSeconds
+} from './data/adventure-save.js';
+import { createPreferences } from './data/preferences.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -18,6 +28,8 @@ if (!app) {
 }
 
 function initialize() {
+    const preferences = createPreferences();
+
     const renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: false,
@@ -75,6 +87,34 @@ function initialize() {
         collisions
     } = world.firstFarm;
 
+    const plotIds = garden.plots.map(plot => plot.id);
+
+    const adventureStore = createAdventureStore({
+        testExpansion,
+
+        validate(data) {
+            return (testExpansion ? data.unlockedFarms.length === 2 : data.unlockedFarms.length <= 2) &&
+                validateVegetableSave(data.farming.vegetables, data.unlockedFarms.includes(2)) &&
+                validateFarmingSave(
+                    data.farming,
+                    plotIds,
+                    level.mission.target
+                );
+        }
+    });
+
+    // Vegetable playtest is deliberately ephemeral, including legacy test saves.
+    const loadedAdventure = testExpansion ? null : adventureStore.load();
+    const savedAdventure = loadedAdventure?.data ?? null;
+
+    if (savedAdventure?.unlockedFarms.includes(2) && !world.getFarmStatus(2).unlocked) {
+        world.commitExpansion(world.prepareExpansion(), false);
+    }
+    let adventureStarted = savedAdventure !== null;
+    let resettingAdventure = false;
+    let lastSaveTime = 0;
+    let pausedAt = null;
+
     // Menu presentation is independent of gameplay camera state.
     const presentationCamera = camera.clone();
     const presentationOffset = camera.position.clone();
@@ -121,6 +161,26 @@ function initialize() {
         world.navigation
     );
 
+    if (savedAdventure) {
+        const { x, z } = savedAdventure.player;
+
+        const bounds = playerController.limits;
+
+        const withinBounds =
+            x >= bounds.minX &&
+            x <= bounds.maxX &&
+            z >= bounds.minZ &&
+            z <= bounds.maxZ;
+
+        if (
+            withinBounds &&
+            !world.navigation.isBlocked(x, z)
+        ) {
+            props.player.position.x = x;
+            props.player.position.z = z;
+        }
+    }
+
     if (garden.plots.length !== level.world.plotRows * level.world.plotColumns) {
         throw new Error('Garden plot count mismatch.');
     }
@@ -144,7 +204,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.1 // FIRST HARVEST
+            v0.0.2 // GROWING ADVENTURE
         </div>
 
         <button
@@ -182,6 +242,7 @@ function initialize() {
         avatar: props.avatar,
         viewport,
         button: document.querySelector('#camera-toggle'),
+        getLookSensitivity: preferences.getLookSensitivity,
         onChange() {
             suspendMovement();
             overheadControls.update();
@@ -203,14 +264,144 @@ function initialize() {
 
     cameraSystem.setFollowPlayer(true);
 
+    if (savedAdventure) {
+        cameraSystem.restoreSave(savedAdventure.camera);
+    }
+
+    // Keep native browser magnification separate from the
+    // application's overhead pinch-to-zoom controls.
+    function blockNativeGameGesture(event) {
+        if (navigation?.isPlaying() && event.cancelable) {
+            event.preventDefault();
+        }
+    }
+
+    for (const type of [
+        'gesturestart',
+        'gesturechange',
+        'gestureend'
+    ]) {
+        app.addEventListener(
+            type,
+            blockNativeGameGesture,
+            { passive: false }
+        );
+    }
+
+    app.addEventListener('touchmove', event => {
+        if (
+            navigation?.isPlaying() &&
+            event.touches.length > 1 &&
+            event.cancelable
+        ) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+
+    viewport.addEventListener('dblclick', event => {
+        if (navigation?.isPlaying()) {
+            event.preventDefault();
+        }
+    });
+
+    viewport.addEventListener('wheel', event => {
+        if (
+            cameraSystem.getCamera() !== camera ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+
     const farming = createFarmingSystem({
         app,
         world,
         isPlaying: () => navigation?.isPlaying() === true,
+
+        testVegetables: testExpansion,
+        savedFarming: savedAdventure?.farming ?? null,
+
+        offlineSeconds: savedAdventure
+            ? getOfflineSeconds(savedAdventure.savedAt)
+            : 0,
+
+        onProgressChange() {
+            saveAdventure();
+        },
+        onExpansionPurchase(status, state) {
+            if (!adventureStarted || resettingAdventure || testExpansion || status.nextFarmId !== 2 || world.getFarmStatus(2).unlocked) return false;
+            let prepared;
+            try { prepared = world.prepareExpansion(); } catch (error) { console.error(error); return false; }
+            if (!prepared) return false;
+            const before = state.exportSave();
+            if (!state.spendExpansion(status.cost)) return false;
+            if (!saveAdventure([1, 2])) {
+                state.restoreSave(before);
+                return false;
+            }
+            world.commitExpansion(prepared);
+            return true;
+        },
+
         onShopChange() {
             suspendMovement();
         }
     });
+
+    function saveAdventure(ownership = world.getLoadedFarmIds()) {
+        if (testExpansion) return false;
+        if (!adventureStarted || resettingAdventure) {
+            return false;
+        }
+
+        const success = adventureStore.save({
+            farming: farming.state.exportSave(),
+
+            player: {
+                x: props.player.position.x,
+                z: props.player.position.z
+            },
+
+            camera: cameraSystem.exportSave(),
+            unlockedFarms: ownership
+        });
+
+        lastSaveTime = performance.now();
+
+        if (!success) {
+            console.warn(
+                '[Gorilla Garden] Save unavailable:',
+                adventureStore.getLastError()
+            );
+
+            runtimeStatus.textContent =
+                'Progress could not be saved on this device.';
+        } else if (
+            runtimeStatus.textContent ===
+            'Progress could not be saved on this device.'
+        ) {
+            runtimeStatus.textContent = '';
+        }
+
+        return success;
+    }
+
+    function pauseGrowth() {
+        if (pausedAt === null) {
+            pausedAt = Date.now();
+        }
+    }
+
+    function resumeGrowth() {
+        if (pausedAt === null) return;
+
+        const elapsed = getOfflineSeconds(pausedAt);
+        pausedAt = null;
+
+        farming.state.update(elapsed);
+        farming.refresh();
+    }
 
     function suspendMovement() {
         keyboard.clear();
@@ -255,10 +446,18 @@ function initialize() {
             );
         }
 
+        world.update(delta);
         playerAnimation.update(delta);
         cameraSystem.update(delta);
         overheadControls.update();
         farming.update(delta);
+
+        if (
+            performance.now() - lastSaveTime >=
+            SAVE_SETTINGS.autosaveMilliseconds
+        ) {
+            saveAdventure();
+        }
 
         render();
 
@@ -290,9 +489,37 @@ function initialize() {
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             pauseFrames();
+            resumeGrowth();
+            saveAdventure();
+            pauseGrowth();
         } else {
+            resumeGrowth();
+            saveAdventure();
+
+            if (!navigation?.isPlaying()) {
+                pauseGrowth();
+            }
+
             previousFrame = null;
+            render();
             scheduleFrame();
+        }
+    });
+
+    window.addEventListener('pagehide', () => {
+        resumeGrowth();
+        saveAdventure();
+        pauseGrowth();
+    });
+
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            resumeGrowth();
+            saveAdventure();
+
+            if (!navigation?.isPlaying()) {
+                pauseGrowth();
+            }
         }
     });
 
@@ -409,8 +636,13 @@ function initialize() {
     navigation = createGameNavigation({
         app,
         world,
+        preferences,
+        hasSavedAdventure: savedAdventure !== null,
 
         onEnterGame() {
+            adventureStarted = true;
+            resumeGrowth();
+            saveAdventure();
             suspendMovement();
             synchronizeViewport();
             overheadControls.update();
@@ -421,20 +653,48 @@ function initialize() {
         onLeaveGame() {
             farming.closeShop();
             pauseFrames();
+            saveAdventure();
+            pauseGrowth();
             framePresentationFarm();
             render();
         },
 
         onNewAdventure() {
-            // Persistent progress will be integrated with farming.
-            // At this stage a new adventure resets only this session.
+            resettingAdventure = true;
+
+            if (!testExpansion && !adventureStore.clear()) {
+                resettingAdventure = false;
+
+                window.alert(
+                    'Your adventure could not be reset. Please try again.'
+                );
+
+                return;
+            }
+
             window.location.reload();
         }
     });
 
+    if (savedAdventure) {
+        saveAdventure();
+    }
+
+    pauseGrowth();
+    if (testExpansion) runtimeStatus.textContent = "VEGETABLE PLAYTEST - progress is not saved";
+
     framePresentationFarm();
     resize();
     render();
+
+    console.info(
+        '[Gorilla Garden] Adventure:',
+        loadedAdventure?.recovered
+            ? 'Recovery save restored'
+            : savedAdventure
+                ? 'Saved adventure restored'
+                : 'New adventure'
+    );
 
     console.info('[Gorilla Garden] Renderer initialized');
     console.info('[Gorilla Garden] Three.js revision:', THREE.REVISION);
