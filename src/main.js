@@ -1,26 +1,161 @@
 import * as THREE from 'three';
+import { createGarden } from './world/garden.js';
+import { createGardenProps } from './world/props.js';
 import './styles.css';
 
-const status = document.querySelector('#engine-status');
+const app = document.querySelector('#app');
 
-if (!status) {
-    throw new Error('Engine status element is missing.');
+if (!app) {
+    throw new Error('Application root is missing.');
 }
 
-const canvas = document.createElement('canvas');
-const gl = canvas.getContext('webgl2');
+function initialize() {
+    const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'default'
+    });
 
-if (gl) {
-    status.textContent = 'Garden engine ready!';
-    console.info('[Gorilla Garden] WebGL 2 available');
-    console.info('[Gorilla Garden] Three.js revision:', THREE.REVISION);
+    renderer.setPixelRatio(
+        Math.min(window.devicePixelRatio || 1, 1.5)
+    );
 
-    const extension = gl.getExtension('WEBGL_lose_context');
+    renderer.setClearColor(0xb9e5fa);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    if (extension) {
-        extension.loseContext();
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.OrthographicCamera(
+        -15, 15, 15, -15, 0.1, 150
+    );
+
+    camera.position.set(25, 32, 36);
+    camera.lookAt(0, 0, 0);
+
+    const ambient = new THREE.HemisphereLight(
+        0xffffff,
+        0x77995b,
+        2.0
+    );
+
+    scene.add(ambient);
+
+    const sunlight = new THREE.DirectionalLight(
+        0xfff3d4,
+        2.2
+    );
+
+    sunlight.position.set(-15, 25, 12);
+    scene.add(sunlight);
+
+    const garden = createGarden(scene);
+    const props = createGardenProps(garden);
+
+    if (garden.plots.length !== 9) {
+        throw new Error('Garden plot count mismatch.');
     }
-} else {
-    status.textContent = 'This device does not support WebGL 2.';
-    console.error('[Gorilla Garden] WebGL 2 unavailable');
+
+    app.innerHTML = `
+        <div id="game-viewport"></div>
+
+        <header class="game-header">
+            <div class="game-brand">GORILLA GARDEN</div>
+            <div class="level-badge">LEVEL 1</div>
+        </header>
+
+        <section class="mission-card">
+            <div class="mission-title">My First Garden</div>
+            <div class="mission-description">
+                Grow and harvest 3 carrots!
+            </div>
+            <div class="mission-progress">
+                Carrots: 0 / 3
+            </div>
+        </section>
+
+        <div class="game-footer">
+            v0.0.1 // FIRST HARVEST
+        </div>
+
+        <div id="runtime-status" role="status"></div>
+    `;
+
+    const viewport = document.querySelector('#game-viewport');
+    const runtimeStatus = document.querySelector('#runtime-status');
+
+    viewport.appendChild(renderer.domElement);
+
+    let contextLost = false;
+
+    function render() {
+        if (!contextLost) {
+            renderer.render(scene, camera);
+        }
+    }
+
+    function resize() {
+        const width = Math.max(1, viewport.clientWidth);
+        const height = Math.max(1, viewport.clientHeight);
+        const aspect = width / height;
+
+        const viewHeight = Math.max(
+            30,
+            34 / aspect
+        );
+
+        camera.left = -viewHeight * aspect / 2;
+        camera.right = viewHeight * aspect / 2;
+        camera.top = viewHeight / 2;
+        camera.bottom = -viewHeight / 2;
+
+        camera.updateProjectionMatrix();
+
+        renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio || 1, 1.5)
+        );
+
+        renderer.setSize(width, height, false);
+
+        render();
+    }
+
+    renderer.domElement.addEventListener(
+        'webglcontextlost',
+        (event) => {
+            event.preventDefault();
+            contextLost = true;
+            runtimeStatus.textContent =
+                'Garden graphics paused. Please wait...';
+        }
+    );
+
+    renderer.domElement.addEventListener(
+        'webglcontextrestored',
+        () => {
+            contextLost = false;
+            runtimeStatus.textContent = '';
+            resize();
+        }
+    );
+
+    window.addEventListener('resize', resize);
+
+    resize();
+
+    console.info('[Gorilla Garden] Renderer initialized');
+    console.info('[Gorilla Garden] Three.js revision:', THREE.REVISION);
+    console.info('[Gorilla Garden] Garden plots:', garden.plots.length);
+    console.info('[Gorilla Garden] Draw calls:', renderer.info.render.calls);
+    console.info('[Gorilla Garden] Triangles:', renderer.info.render.triangles);
+    console.info('[Gorilla Garden] Pixel ratio:', renderer.getPixelRatio());
+}
+
+try {
+    initialize();
+} catch (error) {
+    console.error('[Gorilla Garden]', error);
+
+    app.textContent = 'The garden could not load. Please refresh.';
+
+    app.classList.add('startup-error');
 }
