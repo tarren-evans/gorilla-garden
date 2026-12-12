@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createGarden } from './world/garden.js';
 import { createGardenProps } from './world/props.js';
+import { createFarmShop } from './world/shop.js';
+import { getLevelConfig } from './data/levels.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -48,10 +50,12 @@ function initialize() {
     sunlight.position.set(-15, 25, 12);
     scene.add(sunlight);
 
-    const garden = createGarden(scene);
+    const level = getLevelConfig(1);
+    const garden = createGarden(scene, level);
     const props = createGardenProps(garden);
+    const shop = createFarmShop(garden);
 
-    if (garden.plots.length !== 9) {
+    if (garden.plots.length !== level.world.plotRows * level.world.plotColumns) {
         throw new Error('Garden plot count mismatch.');
     }
 
@@ -60,7 +64,7 @@ function initialize() {
 
         <header class="game-header">
             <div class="game-brand">GORILLA GARDEN</div>
-            <div class="level-badge">LEVEL 1</div>
+            <div class="level-badge">LEVEL ${level.id} | Coins: ${level.startingCoins}</div>
         </header>
 
         <section class="mission-card">
@@ -69,7 +73,7 @@ function initialize() {
                 Grow and harvest 3 carrots!
             </div>
             <div class="mission-progress">
-                Carrots: 0 / 3
+                Carrots: 0 / ${level.mission.target}
             </div>
         </section>
 
@@ -99,8 +103,8 @@ function initialize() {
         const aspect = width / height;
 
         const viewHeight = Math.max(
-            30,
-            34 / aspect
+            36,
+            40 / aspect
         );
 
         camera.left = -viewHeight * aspect / 2;

@@ -1,6 +1,12 @@
 import * as THREE from 'three';
+import { LEVEL_ONE } from '../data/levels.js';
 
-export function createGarden(scene) {
+export function createGarden(scene, config = LEVEL_ONE) {
+    const world = config.world;
+    const halfWidth = world.width / 2;
+    const halfDepth = world.depth / 2;
+    const fenceX = halfWidth - world.fenceInset;
+    const fenceZ = halfDepth - world.fenceInset;
     const garden = new THREE.Group();
     garden.name = 'My First Garden';
     scene.add(garden);
@@ -50,22 +56,22 @@ export function createGarden(scene) {
     }
 
     // Raised garden island.
-    box(22, 0.8, 22, materials.base, 0, -0.5, 0);
-    box(22, 0.2, 22, materials.grass, 0, 0, 0);
+    box(world.width, 0.8, world.depth, materials.base, 0, -0.5, 0);
+    box(world.width, 0.2, world.depth, materials.grass, 0, 0, 0);
 
     // Entrance walkway.
-    box(2.6, 0.04, 5, materials.path, 0, 0.13, 8.4);
+    box(2.6, 0.04, 5, materials.path, 0, 0.13, halfDepth - 2.6);
 
     // Nine individually addressable garden plots.
     const plots = [];
 
-    for (let row = 0; row < 3; row++) {
-        for (let column = 0; column < 3; column++) {
-            const x = (column - 1) * 3.2;
-            const z = (row - 1) * 3.2 - 1;
+    for (let row = 0; row < world.plotRows; row++) {
+        for (let column = 0; column < world.plotColumns; column++) {
+            const x = (column - (world.plotColumns - 1) / 2) * world.plotSpacing;
+            const z = (row - (world.plotRows - 1) / 2) * world.plotSpacing + world.plotOffsetZ;
 
             const plot = new THREE.Group();
-            plot.name = `plot-${row * 3 + column + 1}`;
+            plot.name = `plot-${row * world.plotColumns + column + 1}`;
             plot.position.set(x, 0, z);
             garden.add(plot);
 
@@ -106,7 +112,7 @@ export function createGarden(scene) {
             );
 
             plots.push({
-                id: row * 3 + column + 1,
+                id: row * world.plotColumns + column + 1,
                 group: plot,
                 x,
                 z,
@@ -167,22 +173,23 @@ export function createGarden(scene) {
         }
     }
 
-    horizontalFence(-10, 10, -10);
-    horizontalFence(-10, -1.6, 10);
-    horizontalFence(1.6, 10, 10);
+    horizontalFence(-fenceX, fenceX, -fenceZ);
+    horizontalFence(-fenceX, -world.entranceHalfWidth, fenceZ);
+    horizontalFence(world.entranceHalfWidth, fenceX, fenceZ);
 
-    verticalFence(-10, 10, -10);
-    verticalFence(-10, 10, 10);
+    verticalFence(-fenceZ, fenceZ, -fenceX);
+    verticalFence(-fenceZ, fenceZ, fenceX);
 
     return {
         group: garden,
         plots,
         bounds: {
-            minX: -9.5,
-            maxX: 9.5,
-            minZ: -9.5,
-            maxZ: 9.5
+            minX: -halfWidth + world.movementInset,
+            maxX: halfWidth - world.movementInset,
+            minZ: -halfDepth + world.movementInset,
+            maxZ: halfDepth - world.movementInset
         },
-        spawn: new THREE.Vector3(0, 0.1, 7)
+        config,
+        spawn: new THREE.Vector3(world.spawnX, 0.1, world.spawnZ)
     };
 }

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 export function createGardenProps(garden) {
+    const positions = garden.config.stations;
+    const treeX = garden.config.world.width / 2 - 3;
+    const treeZ = garden.config.world.depth / 2 - 3;
     const root = new THREE.Group();
     root.name = 'Garden Props';
     garden.group.add(root);
@@ -83,10 +86,10 @@ export function createGardenProps(garden) {
         return object;
     }
 
-    const seeds = basket('Seed Basket', -7, -3.5, true);
-    const harvest = basket('Harvest Basket', 7, 5.5, false);
+    const seeds = basket('Seed Basket', positions.seeds.x, positions.seeds.z, true);
+    const harvest = basket('Harvest Basket', positions.harvest.x, positions.harvest.z, false);
 
-    const water = group('Watering Station', -7, 1);
+    const water = group('Watering Station', positions.water.x, positions.water.z);
 
     box(1.7, 0.35, 1.5, 0xc18c55,
         0, 0.175, 0, water);
@@ -118,18 +121,18 @@ export function createGardenProps(garden) {
         0, 0.52, -0.52, water);
 
     const stations = [
-        { id: 'seeds', group: seeds, x: -7, z: -3.5 },
-        { id: 'water', group: water, x: -7, z: 1 },
-        { id: 'harvest', group: harvest, x: 7, z: 5.5 }
+        { id: 'seeds', group: seeds, ...positions.seeds },
+        { id: 'water', group: water, ...positions.water },
+        { id: 'harvest', group: harvest, ...positions.harvest }
     ];
 
     const trees = [];
 
     for (const [x, z] of [
-        [-8, -8],
-        [8, -8],
-        [-8, 8],
-        [8, 8]
+        [-treeX, -treeZ],
+        [treeX, -treeZ],
+        [-treeX, treeZ],
+        [treeX, treeZ]
     ]) {
         const tree = group('Tree', x, z);
 
@@ -157,12 +160,12 @@ export function createGardenProps(garden) {
     ];
 
     for (const [x, z] of [
-        [-8.5, -5.5],
-        [-8.5, 3.5],
-        [-5.5, 8.5],
-        [5.5, 8.5],
-        [8.5, -4],
-        [8.5, 0]
+        [-10.5, -6.5],
+        [-10.5, 4.5],
+        [-6.5, 10.5],
+        [6.5, 10.5],
+        [10.5, -4],
+        [10.5, -1]
     ]) {
         const cluster = group('Flowers', x, z);
 
