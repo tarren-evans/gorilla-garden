@@ -4,6 +4,7 @@ import { createGardenProps } from './world/props.js';
 import { createFarmShop } from './world/shop.js';
 import { getLevelConfig } from './data/levels.js';
 import { createKeyboardInput } from './input/keyboard.js';
+import { createTouchInput, combineMovementInputs } from './input/touch.js';
 import { createPlayerController } from './player/controller.js';
 import { createWorldCollisions } from './world/collisions.js';
 import { createPlayerAnimation } from './player/animation.js';
@@ -106,12 +107,15 @@ function initialize() {
 
     viewport.appendChild(renderer.domElement);
 
+    const touch = createTouchInput(app);
+
     let contextLost = false;
     let previousFrame = null;
     let frameRequest = null;
 
     function suspendMovement() {
         keyboard.clear();
+        touch.clear();
         playerController.stop();
         playerAnimation.reset();
         previousFrame = null;
@@ -133,7 +137,10 @@ function initialize() {
 
         playerController.update(
             delta,
-            keyboard.getDirection(),
+            combineMovementInputs(
+                keyboard.getDirection(),
+                touch.getDirection()
+            ),
             camera
         );
 
@@ -181,6 +188,7 @@ function initialize() {
     }
 
     function resize() {
+        touch.clear();
         const width = Math.max(1, viewport.clientWidth);
         const height = Math.max(1, viewport.clientHeight);
         const aspect = width / height;
