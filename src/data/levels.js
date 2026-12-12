@@ -23,7 +23,7 @@ export const LEVEL_ONE = Object.freeze({
         seeds: Object.freeze({ x: -9, z: -4 }),
         water: Object.freeze({ x: -9, z: 1 }),
         harvest: Object.freeze({ x: 9, z: 2 }),
-        shop: Object.freeze({ x: 0, z: -9 })
+        shop: Object.freeze({ x: 0, z: -10.05 })
     }),
 
     mission: Object.freeze({

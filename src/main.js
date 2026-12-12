@@ -3,6 +3,10 @@ import { createGarden } from './world/garden.js';
 import { createGardenProps } from './world/props.js';
 import { createFarmShop } from './world/shop.js';
 import { getLevelConfig } from './data/levels.js';
+import { createKeyboardInput } from './input/keyboard.js';
+import { createPlayerController } from './player/controller.js';
+import { createWorldCollisions } from './world/collisions.js';
+import { createPlayerAnimation } from './player/animation.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -55,6 +59,19 @@ function initialize() {
     const props = createGardenProps(garden);
     const shop = createFarmShop(garden);
 
+    const playerAnimation = createPlayerAnimation(props.player, props.avatar);
+
+    const keyboard = createKeyboardInput();
+
+    const collisions = createWorldCollisions(garden, props, shop);
+
+    const playerController = createPlayerController(
+        props.player,
+        garden.bounds,
+        undefined,
+        collisions
+    );
+
     if (garden.plots.length !== level.world.plotRows * level.world.plotColumns) {
         throw new Error('Garden plot count mismatch.');
     }
@@ -90,6 +107,72 @@ function initialize() {
     viewport.appendChild(renderer.domElement);
 
     let contextLost = false;
+    let previousFrame = null;
+    let frameRequest = null;
+
+    function suspendMovement() {
+        keyboard.clear();
+        playerController.stop();
+        playerAnimation.reset();
+        previousFrame = null;
+    }
+
+    function frame(timestamp) {
+        frameRequest = null;
+
+        if (contextLost || document.hidden) {
+            previousFrame = null;
+            return;
+        }
+
+        const delta = previousFrame === null
+            ? 0
+            : (timestamp - previousFrame) / 1000;
+
+        previousFrame = timestamp;
+
+        playerController.update(
+            delta,
+            keyboard.getDirection(),
+            camera
+        );
+
+        playerAnimation.update(delta);
+
+        render();
+
+        scheduleFrame();
+    }
+
+    function scheduleFrame() {
+        if (
+            frameRequest === null &&
+            !contextLost &&
+            !document.hidden
+        ) {
+            frameRequest = requestAnimationFrame(frame);
+        }
+    }
+
+    function pauseFrames() {
+        suspendMovement();
+
+        if (frameRequest !== null) {
+            cancelAnimationFrame(frameRequest);
+            frameRequest = null;
+        }
+    }
+
+    window.addEventListener('blur', suspendMovement);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            pauseFrames();
+        } else {
+            previousFrame = null;
+            scheduleFrame();
+        }
+    });
 
     function render() {
         if (!contextLost) {
@@ -128,6 +211,7 @@ function initialize() {
         (event) => {
             event.preventDefault();
             contextLost = true;
+            pauseFrames();
             runtimeStatus.textContent =
                 'Garden graphics paused. Please wait...';
         }
@@ -139,12 +223,14 @@ function initialize() {
             contextLost = false;
             runtimeStatus.textContent = '';
             resize();
+            scheduleFrame();
         }
     );
 
     window.addEventListener('resize', resize);
 
     resize();
+    scheduleFrame();
 
     console.info('[Gorilla Garden] Renderer initialized');
     console.info('[Gorilla Garden] Three.js revision:', THREE.REVISION);

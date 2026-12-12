@@ -212,7 +212,7 @@ export function createFarmShop(garden) {
         id: 'farm-shop',
         action: 'SHOP',
         x: position.x,
-        z: position.z + 2.6,
+        z: position.z + 2.65,
         radius: 1.5
     });
 
