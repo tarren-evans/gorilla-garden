@@ -1,0 +1,371 @@
+import { FARM_DEFINITIONS } from '../data/farms.js';
+
+export const SCREENS = Object.freeze({
+    HOME: 'home',
+    GAME: 'game',
+    FARMS: 'farms',
+    COLLECTION: 'collection',
+    SETTINGS: 'settings',
+    NEW_ADVENTURE: 'new-adventure'
+});
+
+export function createNavigationState() {
+    let screen = SCREENS.HOME;
+    let started = false;
+
+    function navigate(next) {
+        if (!Object.values(SCREENS).includes(next)) {
+            return false;
+        }
+
+        if (next === SCREENS.GAME) {
+            started = true;
+        }
+
+        screen = next;
+        return true;
+    }
+
+    return Object.freeze({
+        navigate,
+        getScreen: () => screen,
+        hasStarted: () => started,
+        isPlaying: () => screen === SCREENS.GAME,
+        getPlayLabel: () => started ? 'Continue' : 'Play'
+    });
+}
+
+export function getCollectionCatalog() {
+    const crops = new Set();
+    const animals = new Set();
+
+    for (const farm of FARM_DEFINITIONS) {
+        farm.crops.forEach(item => crops.add(item));
+        farm.animals.forEach(item => animals.add(item));
+    }
+
+    return Object.freeze({
+        crops: Object.freeze([...crops]),
+        animals: Object.freeze([...animals])
+    });
+}
+
+export function getFarmCards(world) {
+    return world.tiles.map(tile => {
+        const status = world.getFarmStatus(tile.id);
+
+        return {
+            id: tile.id,
+            row: tile.row,
+            column: tile.column,
+            name: status.definition.name,
+            unlocked: status.unlocked
+        };
+    });
+}
+
+function formatName(value) {
+    return value
+        .split('-')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
+}
+
+export function createGameNavigation({
+    app,
+    world,
+    onEnterGame,
+    onLeaveGame,
+    onNewAdventure
+}) {
+    const state = createNavigationState();
+    const catalog = getCollectionCatalog();
+
+    const overlay = document.createElement('section');
+    overlay.id = 'garden-menu';
+    overlay.className = 'garden-menu';
+    overlay.setAttribute('aria-label', 'Gorilla Garden menu');
+
+    app.appendChild(overlay);
+
+    const homeButton = document.createElement('button');
+
+    homeButton.id = 'game-home-button';
+    homeButton.className = 'game-home-button';
+    homeButton.type = 'button';
+    homeButton.textContent = 'Home';
+
+    app.appendChild(homeButton);
+
+    function button(label, action, className = '') {
+        return `
+            <button
+                type="button"
+                class="garden-menu-button ${className}"
+                data-action="${action}"
+            >${label}</button>
+        `;
+    }
+
+    function backButton() {
+        return button('Back to Home', 'home', 'secondary');
+    }
+
+    function panel(title, description, content) {
+        return `
+            <div class="garden-panel">
+                <div class="garden-panel-heading">
+                    <h2>${title}</h2>
+                    <p>${description}</p>
+                </div>
+
+                ${content}
+
+                <div class="garden-panel-footer">
+                    ${backButton()}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderHome() {
+        return `
+            <div class="garden-home-layout">
+                <div class="garden-title-area">
+                    <div class="garden-studio">
+                        INACTIVE STUDIOS
+                    </div>
+
+                    <img
+                        class="garden-logo-art"
+                        src="${import.meta.env.BASE_URL}icons/icon-512.png"
+                        alt="Friendly gorilla holding a golden carrot"
+                    >
+
+                    <h1>
+                        <span>GORILLA</span>
+                        <span>GARDEN</span>
+                    </h1>
+
+                    <p>Grow a little adventure!</p>
+                </div>
+
+                <div class="garden-home-actions">
+                    ${button(state.getPlayLabel(), 'game', 'primary')}
+                    ${button('My Farms', 'farms')}
+                    ${button('My Collection', 'collection')}
+                    ${button('Settings', 'settings')}
+                    ${button('New Adventure', 'new-adventure', 'secondary')}
+
+                    <div class="garden-menu-version">
+                        v0.0.1 // FIRST HARVEST
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderFarms() {
+        const farms = getFarmCards(world);
+
+        const cards = farms.map(farm => `
+            <div
+                class="garden-farm-card ${farm.unlocked ? 'unlocked' : 'locked'}"
+                style="grid-row:${farm.row + 1};grid-column:${farm.column + 1}"
+            >
+                <span class="garden-farm-number">
+                    FARM ${farm.id}
+                </span>
+
+                <strong>${farm.name}</strong>
+
+                <span class="garden-farm-status">
+                    ${farm.unlocked ? 'Open' : 'Locked'}
+                </span>
+            </div>
+        `).join('');
+
+        return panel(
+            'My Farms',
+            `${farms.filter(farm => farm.unlocked).length} of 15 farms open`,
+            `<div class="garden-farm-grid">${cards}</div>`
+        );
+    }
+
+    function renderCollection() {
+        const cropCards = catalog.crops.map(item => `
+            <div class="garden-collection-card">
+                <span class="garden-collection-symbol">&#127793;</span>
+                <strong>${formatName(item)}</strong>
+                <small>Not discovered yet</small>
+            </div>
+        `).join('');
+
+        const animalCards = catalog.animals.map(item => `
+            <div class="garden-collection-card">
+                <span class="garden-collection-symbol">&#128062;</span>
+                <strong>${formatName(item)}</strong>
+                <small>Not discovered yet</small>
+            </div>
+        `).join('');
+
+        return panel(
+            'My Collection',
+            'Discover new plants and animals as your adventure grows.',
+            `
+                <h3 class="garden-section-title">Plants</h3>
+                <div class="garden-collection-grid">${cropCards}</div>
+
+                <h3 class="garden-section-title">Animals</h3>
+                <div class="garden-collection-grid">${animalCards}</div>
+            `
+        );
+    }
+
+    function renderSettings() {
+        return panel(
+            'Settings',
+            'Make your garden feel just right.',
+            `
+                <div class="garden-setting-row">
+                    <div>
+                        <strong>Background Music</strong>
+                        <small>Coming with the garden audio update</small>
+                    </div>
+                    <span class="garden-setting-status">Coming soon</span>
+                </div>
+
+                <div class="garden-setting-row">
+                    <div>
+                        <strong>Sound Effects</strong>
+                        <small>Coming with planting and harvesting</small>
+                    </div>
+                    <span class="garden-setting-status">Coming soon</span>
+                </div>
+
+                <div class="garden-setting-row">
+                    <div>
+                        <strong>Camera</strong>
+                        <small>Overhead and first-person views</small>
+                    </div>
+                    <span class="garden-setting-status">Available</span>
+                </div>
+
+                <div class="garden-setting-row">
+                    <div>
+                        <strong>Screen Orientation</strong>
+                        <small>Landscape recommended</small>
+                    </div>
+                    <span class="garden-setting-status">Automatic</span>
+                </div>
+            `
+        );
+    }
+
+    function renderNewAdventure() {
+        return panel(
+            'New Adventure',
+            'Ready to start a fresh garden?',
+            `
+                <div class="garden-confirmation">
+                    <p>
+                        This will restart your current garden session.
+                    </p>
+
+                    <p>
+                        Choose Continue instead if you want to keep playing
+                        your current adventure.
+                    </p>
+
+                    ${button('Start New Adventure', 'confirm-new', 'primary')}
+                </div>
+            `
+        );
+    }
+
+    function render() {
+        const screen = state.getScreen();
+        const playing = state.isPlaying();
+
+        app.classList.toggle('garden-menu-open', !playing);
+
+        overlay.hidden = playing;
+        homeButton.hidden = !playing;
+
+        if (playing) {
+            overlay.innerHTML = '';
+            return;
+        }
+
+        switch (screen) {
+            case SCREENS.FARMS:
+                overlay.innerHTML = renderFarms();
+                break;
+
+            case SCREENS.COLLECTION:
+                overlay.innerHTML = renderCollection();
+                break;
+
+            case SCREENS.SETTINGS:
+                overlay.innerHTML = renderSettings();
+                break;
+
+            case SCREENS.NEW_ADVENTURE:
+                overlay.innerHTML = renderNewAdventure();
+                break;
+
+            default:
+                overlay.innerHTML = renderHome();
+        }
+
+        overlay.scrollTop = 0;
+    }
+
+    function navigate(next) {
+        const wasPlaying = state.isPlaying();
+
+        if (!state.navigate(next)) return false;
+
+        const playing = state.isPlaying();
+
+        if (wasPlaying && !playing) {
+            onLeaveGame();
+        }
+
+        render();
+
+        if (!wasPlaying && playing) {
+            onEnterGame();
+        }
+
+        return true;
+    }
+
+    overlay.addEventListener('click', event => {
+        const target = event.target.closest('button[data-action]');
+
+        if (!target || !overlay.contains(target)) return;
+
+        const action = target.dataset.action;
+
+        if (action === 'confirm-new') {
+            onNewAdventure();
+            return;
+        }
+
+        navigate(action);
+    });
+
+    homeButton.addEventListener('click', () => {
+        navigate(SCREENS.HOME);
+    });
+
+    render();
+
+    return Object.freeze({
+        navigate,
+        isPlaying: state.isPlaying,
+        getScreen: state.getScreen,
+        hasStarted: state.hasStarted
+    });
+}

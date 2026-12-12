@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { createGarden } from './world/garden.js';
-import { createGardenProps } from './world/props.js';
-import { createFarmShop } from './world/shop.js';
-import { getLevelConfig } from './data/levels.js';
+import { createWorldRuntime } from './world/runtime.js';
 import { createKeyboardInput } from './input/keyboard.js';
 import { createTouchInput, combineMovementInputs } from './input/touch.js';
 import { createPlayerController } from './player/controller.js';
-import { createWorldCollisions } from './world/collisions.js';
+
 import { createPlayerAnimation } from './player/animation.js';
 import { createCameraSystem } from './player/camera.js';
+import { createOverheadControls } from './player/overhead-controls.js';
+import { createGameNavigation } from './ui/navigation.js';
+import { createFarmingSystem } from './gameplay/farming.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -56,22 +56,69 @@ function initialize() {
     sunlight.position.set(-15, 25, 12);
     scene.add(sunlight);
 
-    const level = getLevelConfig(1);
-    const garden = createGarden(scene, level);
-    const props = createGardenProps(garden);
-    const shop = createFarmShop(garden);
+    const localHost =
+        location.hostname === '127.0.0.1' ||
+        location.hostname === 'localhost';
+
+    const testExpansion =
+        localHost &&
+        new URLSearchParams(location.search).get('expansion') === '1';
+
+    const world = createWorldRuntime(scene, {
+        testExpansion
+    });
+
+    const {
+        level,
+        garden,
+        props,
+        collisions
+    } = world.firstFarm;
+
+    // Menu presentation is independent of gameplay camera state.
+    const presentationCamera = camera.clone();
+    const presentationOffset = camera.position.clone();
+    const presentationFocus = new THREE.Vector3();
+
+    function framePresentationFarm() {
+        const farm = world.getCurrentFarm() ?? world.firstFarm;
+        const tile = farm.tile;
+
+        presentationFocus.set(tile.x, 0, tile.z);
+
+        presentationCamera.position
+            .copy(presentationOffset)
+            .add(presentationFocus);
+
+        presentationCamera.lookAt(presentationFocus);
+        presentationCamera.zoom = 1;
+        presentationCamera.updateProjectionMatrix();
+        presentationCamera.updateMatrixWorld();
+    }
+
+    function resizePresentationCamera(width, height) {
+        const aspect = width / height;
+        const viewHeight = Math.max(33, 39 / aspect);
+
+        presentationCamera.left = -viewHeight * aspect / 2;
+        presentationCamera.right = viewHeight * aspect / 2;
+        presentationCamera.top = viewHeight / 2;
+        presentationCamera.bottom = -viewHeight / 2;
+
+        presentationCamera.updateProjectionMatrix();
+    }
 
     const playerAnimation = createPlayerAnimation(props.player, props.avatar);
 
     const keyboard = createKeyboardInput();
 
-    const collisions = createWorldCollisions(garden, props, shop);
+
 
     const playerController = createPlayerController(
         props.player,
-        garden.bounds,
+        world.movementBounds,
         undefined,
-        collisions
+        world.navigation
     );
 
     if (garden.plots.length !== level.world.plotRows * level.world.plotColumns) {
@@ -107,6 +154,13 @@ function initialize() {
             aria-pressed="false"
         >First Person</button>
 
+        <button
+            id="camera-recenter"
+            class="camera-recenter"
+            type="button"
+            aria-label="Recenter overhead camera"
+        >Recenter</button>
+
         <div id="runtime-status" role="status"></div>
     `;
 
@@ -117,6 +171,7 @@ function initialize() {
 
     const touch = createTouchInput(app);
 
+    let navigation = null;
     let contextLost = false;
     let previousFrame = null;
     let frameRequest = null;
@@ -129,7 +184,31 @@ function initialize() {
         button: document.querySelector('#camera-toggle'),
         onChange() {
             suspendMovement();
+            overheadControls.update();
             render();
+        }
+    });
+
+    const overheadControls = createOverheadControls({
+        camera,
+        player: props.player,
+        viewport,
+        button: document.querySelector('#camera-recenter'),
+        bounds: world.movementBounds,
+        isOverhead: () => cameraSystem.getCamera() === camera,
+        setFollowPlayer: cameraSystem.setFollowPlayer,
+        isFollowingPlayer: cameraSystem.isFollowingPlayer,
+        recenterOnPlayer: cameraSystem.recenterOnPlayer
+    });
+
+    cameraSystem.setFollowPlayer(true);
+
+    const farming = createFarmingSystem({
+        app,
+        world,
+        isPlaying: () => navigation?.isPlaying() === true,
+        onShopChange() {
+            suspendMovement();
         }
     });
 
@@ -137,6 +216,7 @@ function initialize() {
         keyboard.clear();
         touch.clear();
         cameraSystem.clearLook();
+        overheadControls.clear();
         playerController.stop();
         playerAnimation.reset();
         previousFrame = null;
@@ -145,7 +225,11 @@ function initialize() {
     function frame(timestamp) {
         frameRequest = null;
 
-        if (contextLost || document.hidden) {
+        if (
+            contextLost ||
+            document.hidden ||
+            !navigation?.isPlaying()
+        ) {
             previousFrame = null;
             return;
         }
@@ -158,17 +242,23 @@ function initialize() {
 
         previousFrame = timestamp;
 
-        playerController.update(
-            delta,
-            combineMovementInputs(
-                keyboard.getDirection(),
-                touch.getDirection()
-            ),
-            cameraSystem.getCamera()
-        );
+        if (farming.isShopOpen()) {
+            playerController.stop();
+        } else {
+            playerController.update(
+                delta,
+                combineMovementInputs(
+                    keyboard.getDirection(),
+                    touch.getDirection()
+                ),
+                cameraSystem.getCamera()
+            );
+        }
 
         playerAnimation.update(delta);
-        cameraSystem.update();
+        cameraSystem.update(delta);
+        overheadControls.update();
+        farming.update(delta);
 
         render();
 
@@ -179,7 +269,8 @@ function initialize() {
         if (
             frameRequest === null &&
             !contextLost &&
-            !document.hidden
+            !document.hidden &&
+            navigation?.isPlaying()
         ) {
             frameRequest = requestAnimationFrame(frame);
         }
@@ -206,8 +297,22 @@ function initialize() {
     });
 
     function render() {
-        if (!contextLost) {
+        if (contextLost) return;
+
+        if (navigation?.isPlaying()) {
             renderer.render(scene, cameraSystem.getCamera());
+            return;
+        }
+
+        // The avatar may be hidden during first-person gameplay.
+        // Restore its exact visibility after rendering the menu.
+        const previousVisibility = props.avatar.visible;
+
+        try {
+            props.avatar.visible = true;
+            renderer.render(scene, presentationCamera);
+        } finally {
+            props.avatar.visible = previousVisibility;
         }
     }
 
@@ -245,6 +350,7 @@ function initialize() {
         }
 
         cameraSystem.resize(width, height);
+        resizePresentationCamera(width, height);
 
         if (renderer.getPixelRatio() !== pixelRatio) {
             renderer.setPixelRatio(pixelRatio);
@@ -300,12 +406,41 @@ function initialize() {
 
     window.addEventListener('pageshow', resize);
 
+    navigation = createGameNavigation({
+        app,
+        world,
+
+        onEnterGame() {
+            suspendMovement();
+            synchronizeViewport();
+            overheadControls.update();
+            render();
+            scheduleFrame();
+        },
+
+        onLeaveGame() {
+            farming.closeShop();
+            pauseFrames();
+            framePresentationFarm();
+            render();
+        },
+
+        onNewAdventure() {
+            // Persistent progress will be integrated with farming.
+            // At this stage a new adventure resets only this session.
+            window.location.reload();
+        }
+    });
+
+    framePresentationFarm();
     resize();
-    scheduleFrame();
+    render();
 
     console.info('[Gorilla Garden] Renderer initialized');
     console.info('[Gorilla Garden] Three.js revision:', THREE.REVISION);
     console.info('[Gorilla Garden] Garden plots:', garden.plots.length);
+    console.info('[Gorilla Garden] Loaded farms:', world.getLoadedFarmIds());
+    console.info('[Gorilla Garden] Expansion test:', testExpansion);
     console.info('[Gorilla Garden] Draw calls:', renderer.info.render.calls);
     console.info('[Gorilla Garden] Triangles:', renderer.info.render.triangles);
     console.info('[Gorilla Garden] Pixel ratio:', renderer.getPixelRatio());

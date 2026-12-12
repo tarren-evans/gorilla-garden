@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LEVEL_ONE } from '../data/levels.js';
 
-export function createGarden(scene, config = LEVEL_ONE) {
+export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     const world = config.world;
     const halfWidth = world.width / 2;
     const halfDepth = world.depth / 2;
@@ -173,12 +173,35 @@ export function createGarden(scene, config = LEVEL_ONE) {
         }
     }
 
-    horizontalFence(-fenceX, fenceX, -fenceZ);
-    horizontalFence(-fenceX, -world.entranceHalfWidth, fenceZ);
-    horizontalFence(world.entranceHalfWidth, fenceX, fenceZ);
+    function horizontalSide(direction, z, defaultOpening = 0) {
+        const opening = openings[direction] ?? defaultOpening;
 
-    verticalFence(-fenceZ, fenceZ, -fenceX);
-    verticalFence(-fenceZ, fenceZ, fenceX);
+        if (opening > 0) {
+            horizontalFence(-fenceX, -opening, z);
+            horizontalFence(opening, fenceX, z);
+        } else {
+            horizontalFence(-fenceX, fenceX, z);
+        }
+    }
+
+    function verticalSide(direction, x) {
+        const opening = openings[direction] ?? 0;
+
+        if (opening > 0) {
+            verticalFence(-fenceZ, -opening, x);
+            verticalFence(opening, fenceZ, x);
+            post(x, -opening);
+            post(x, opening);
+        } else {
+            verticalFence(-fenceZ, fenceZ, x);
+        }
+    }
+
+    horizontalSide('north', -fenceZ);
+    horizontalSide('south', fenceZ, world.entranceHalfWidth);
+
+    verticalSide('west', -fenceX);
+    verticalSide('east', fenceX);
 
     return {
         group: garden,

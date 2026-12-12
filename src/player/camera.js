@@ -13,6 +13,46 @@ export function createCameraSystem({
     );
 
     const target = new THREE.Vector3();
+    const overheadOffset = overhead.position.clone();
+
+    const followFocus = new THREE.Vector3();
+
+    const followSettings = Object.freeze({
+        deadZone: 0.65,
+        responsiveness: 8,
+        maxDelta: 0.05
+    });
+
+    let followPlayer = false;
+
+    function applyFollowFocus() {
+        overhead.position.copy(overheadOffset).add(followFocus);
+        overhead.lookAt(followFocus);
+        overhead.updateMatrixWorld();
+    }
+
+    function recenterOnPlayer() {
+        followFocus.set(
+            player.position.x,
+            0,
+            player.position.z
+        );
+
+        followPlayer = true;
+        applyFollowFocus();
+    }
+
+    function setFollowPlayer(enabled) {
+        if (enabled === true) {
+            recenterOnPlayer();
+        } else {
+            followPlayer = false;
+        }
+    }
+
+    function isFollowingPlayer() {
+        return followPlayer;
+    }
 
     let mode = 'overhead';
     let yaw = Math.PI;
@@ -40,8 +80,43 @@ export function createCameraSystem({
         }
     }
 
-    function update() {
-        if (mode !== 'first-person') return;
+    function update(delta = 0) {
+        if (mode === 'overhead') {
+            if (followPlayer) {
+                const dt = Number.isFinite(delta)
+                    ? THREE.MathUtils.clamp(
+                        delta,
+                        0,
+                        followSettings.maxDelta
+                    )
+                    : 0;
+
+                const dx = player.position.x - followFocus.x;
+                const dz = player.position.z - followFocus.z;
+                const distance = Math.hypot(dx, dz);
+
+                if (
+                    dt > 0 &&
+                    distance > followSettings.deadZone
+                ) {
+                    const travel =
+                        distance - followSettings.deadZone;
+
+                    const blend = 1 - Math.exp(
+                        -followSettings.responsiveness * dt
+                    );
+
+                    const scale = travel / distance * blend;
+
+                    followFocus.x += dx * scale;
+                    followFocus.z += dz * scale;
+
+                    applyFollowFocus();
+                }
+            }
+
+            return;
+        }
 
         firstPerson.position.set(
             player.position.x,
@@ -170,6 +245,9 @@ export function createCameraSystem({
     button.addEventListener('click', toggle);
 
     return {
+        setFollowPlayer,
+        isFollowingPlayer,
+        recenterOnPlayer,
         getCamera,
         resize,
         update,
