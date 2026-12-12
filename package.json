@@ -6,7 +6,7 @@
   "description": "A colorful farming adventure.",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/generate-sw.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
