@@ -8,6 +8,7 @@ import { createTouchInput, combineMovementInputs } from './input/touch.js';
 import { createPlayerController } from './player/controller.js';
 import { createWorldCollisions } from './world/collisions.js';
 import { createPlayerAnimation } from './player/animation.js';
+import { createCameraSystem } from './player/camera.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -99,6 +100,13 @@ function initialize() {
             v0.0.1 // FIRST HARVEST
         </div>
 
+        <button
+            id="camera-toggle"
+            class="camera-toggle"
+            type="button"
+            aria-pressed="false"
+        >First Person</button>
+
         <div id="runtime-status" role="status"></div>
     `;
 
@@ -113,9 +121,22 @@ function initialize() {
     let previousFrame = null;
     let frameRequest = null;
 
+    const cameraSystem = createCameraSystem({
+        overhead: camera,
+        player: props.player,
+        avatar: props.avatar,
+        viewport,
+        button: document.querySelector('#camera-toggle'),
+        onChange() {
+            suspendMovement();
+            render();
+        }
+    });
+
     function suspendMovement() {
         keyboard.clear();
         touch.clear();
+        cameraSystem.clearLook();
         playerController.stop();
         playerAnimation.reset();
         previousFrame = null;
@@ -129,6 +150,8 @@ function initialize() {
             return;
         }
 
+        synchronizeViewport();
+
         const delta = previousFrame === null
             ? 0
             : (timestamp - previousFrame) / 1000;
@@ -141,10 +164,11 @@ function initialize() {
                 keyboard.getDirection(),
                 touch.getDirection()
             ),
-            camera
+            cameraSystem.getCamera()
         );
 
         playerAnimation.update(delta);
+        cameraSystem.update();
 
         render();
 
@@ -183,35 +207,62 @@ function initialize() {
 
     function render() {
         if (!contextLost) {
-            renderer.render(scene, camera);
+            renderer.render(scene, cameraSystem.getCamera());
         }
     }
 
-    function resize() {
-        touch.clear();
-        const width = Math.max(1, viewport.clientWidth);
-        const height = Math.max(1, viewport.clientHeight);
-        const aspect = width / height;
+    let viewportWidth = 0;
+    let viewportHeight = 0;
+    let viewportPixelRatio = 0;
 
-        const viewHeight = Math.max(
-            36,
-            40 / aspect
+    function synchronizeViewport(force = false) {
+        if (contextLost || document.hidden) return false;
+
+        const width = viewport.clientWidth;
+        const height = viewport.clientHeight;
+
+        if (width <= 0 || height <= 0) return false;
+
+        const pixelRatio = Math.min(
+            window.devicePixelRatio || 1,
+            1.5
         );
 
-        camera.left = -viewHeight * aspect / 2;
-        camera.right = viewHeight * aspect / 2;
-        camera.top = viewHeight / 2;
-        camera.bottom = -viewHeight / 2;
+        const dimensionsChanged =
+            width !== viewportWidth ||
+            height !== viewportHeight;
 
-        camera.updateProjectionMatrix();
+        if (
+            !force &&
+            !dimensionsChanged &&
+            pixelRatio === viewportPixelRatio
+        ) {
+            return false;
+        }
 
-        renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio || 1, 1.5)
-        );
+        if (dimensionsChanged) {
+            suspendMovement();
+        }
+
+        cameraSystem.resize(width, height);
+
+        if (renderer.getPixelRatio() !== pixelRatio) {
+            renderer.setPixelRatio(pixelRatio);
+        }
 
         renderer.setSize(width, height, false);
 
-        render();
+        viewportWidth = width;
+        viewportHeight = height;
+        viewportPixelRatio = pixelRatio;
+
+        return true;
+    }
+
+    function resize() {
+        if (synchronizeViewport()) {
+            render();
+        }
     }
 
     renderer.domElement.addEventListener(
@@ -230,12 +281,24 @@ function initialize() {
         () => {
             contextLost = false;
             runtimeStatus.textContent = '';
-            resize();
+            synchronizeViewport(true);
+            render();
             scheduleFrame();
         }
     );
 
     window.addEventListener('resize', resize);
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resize);
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const viewportObserver = new ResizeObserver(resize);
+        viewportObserver.observe(viewport);
+    }
+
+    window.addEventListener('pageshow', resize);
 
     resize();
     scheduleFrame();

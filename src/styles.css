@@ -156,7 +156,7 @@ body {
 .movement-joystick {
     display: none;
     position: absolute;
-    left: max(50px, calc(env(safe-area-inset-left) + 44px));
+    left: max(24px, calc(env(safe-area-inset-left) + 12px));
     bottom: max(38px, calc(env(safe-area-inset-bottom) + 28px));
     width: clamp(135px, 32.4vmin, 180px);
     aspect-ratio: 1;
@@ -199,5 +199,81 @@ body {
 @media (any-pointer: coarse) and (max-height: 450px) {
     .movement-joystick {
         bottom: max(28px, calc(env(safe-area-inset-bottom) + 18px));
+    }
+}
+
+
+/* Landscape gameplay and camera controls */
+
+.camera-toggle {
+    position: absolute;
+    top: max(68px, calc(env(safe-area-inset-top) + 54px));
+    right: max(16px, calc(env(safe-area-inset-right) + 8px));
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 2px solid #c2e69a;
+    border-radius: 14px;
+    background: #467d35;
+    color: #fff8db;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    z-index: 21;
+}
+
+.camera-toggle:active {
+    background: #355d43;
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+    .game-header {
+        top: max(8px, env(safe-area-inset-top));
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
+    }
+
+    .game-brand {
+        font-size: clamp(16px, 2.6vw, 24px);
+    }
+
+    .level-badge {
+        font-size: 12px;
+        padding: 6px 12px;
+    }
+
+    .mission-card {
+        top: max(44px, calc(env(safe-area-inset-top) + 38px));
+        left: max(12px, env(safe-area-inset-left));
+        padding: 8px 10px;
+        max-width: 38%;
+        border-radius: 12px;
+    }
+
+    .mission-title {
+        font-size: 14px;
+    }
+
+    .mission-description {
+        margin-top: 3px;
+        font-size: 11px;
+    }
+
+    .mission-progress {
+        margin-top: 4px;
+        font-size: 12px;
+    }
+
+    .camera-toggle {
+        top: max(44px, calc(env(safe-area-inset-top) + 38px));
+        font-size: 12px;
+        padding: 6px 12px;
+    }
+
+    .game-footer {
+        font-size: 9px;
+        bottom: max(5px, env(safe-area-inset-bottom));
     }
 }
