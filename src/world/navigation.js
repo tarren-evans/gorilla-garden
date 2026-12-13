@@ -1,45 +1,25 @@
-import { createCollisionSystem } from './collisions.js';
+import { getFarmTile } from './registry.js';
+import { traversalLayout } from './traversal-layout.js';
+import { createCollisionSystem, COLLISION_SETTINGS } from './collisions.js';
 
-const PLAYER_RADIUS = 0.45;
-const MAX_SUBSTEP = 0.10;
+const PLAYER_RADIUS = COLLISION_SETTINGS.playerRadius;
+const MAX_SUBSTEP = COLLISION_SETTINGS.maxSubstep;
 
 export function createConnectedNavigation(
     firstFarm,
     secondFarm,
     connection
 ) {
-    const obstacles = [
-        ...firstFarm.collisions.obstacles.map(obstacle => ({
-            ...obstacle,
-            id: `farm-1-${obstacle.id}`
-        })),
-        ...secondFarm.obstacles
-    ];
+    return createWorldNavigation([{...firstFarm,tile:getFarmTile(connection.from)}, {...secondFarm,tile:getFarmTile(connection.to)}], [connection]);
+}
+
+export function createWorldNavigation(farms, connections) {
+    const layouts = connections.map(traversalLayout);
+    const regions = [...farms.map(({tile}) => ({minX:tile.x-10.8,maxX:tile.x+10.8,minZ:tile.z-10.8,maxZ:tile.z+10.8})), ...layouts.map(l=>l.regions[2])];
+    const bounds = {minX:Math.min(...regions.map(r=>r.minX))-.7,maxX:Math.max(...regions.map(r=>r.maxX))+.7,minZ:Math.min(...regions.map(r=>r.minZ))-.7,maxZ:Math.max(...regions.map(r=>r.maxZ))+.7};
+    const obstacles = [...farms.flatMap((farm,i)=>(farm.obstacles ?? farm.collisions.obstacles).map(o=>({...o,id:`farm-${i}-${o.id}`}))), ...layouts.map(l=>l.panel)];
 
     const solids = createCollisionSystem(obstacles);
-
-    const regions = [
-        {
-            minX: -10.8, maxX: 10.8,
-            minZ: -10.8, maxZ: 10.8
-        },
-        {
-            minX: 19.2, maxX: 40.8,
-            minZ: -10.8, maxZ: 10.8
-        },
-        {
-            minX: 10.7, maxX: 19.3,
-            minZ: connection.bounds.minZ + PLAYER_RADIUS + 0.19,
-            maxZ: connection.bounds.maxZ - PLAYER_RADIUS - 0.19
-        }
-    ];
-
-    const bounds = Object.freeze({
-        minX: -11.5,
-        maxX: 41.5,
-        minZ: -11.5,
-        maxZ: 11.5
-    });
 
     function isWalkable(x, z) {
         if (!Number.isFinite(x) || !Number.isFinite(z)) {

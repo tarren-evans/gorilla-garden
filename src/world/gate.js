@@ -1,3 +1,4 @@
+import { GATE_POST } from './fence-layout.js';
 import * as THREE from 'three';
 import { getConnectionBetween } from './connections.js';
 
@@ -49,8 +50,8 @@ export function createExpansionGate(
 
     // Permanent metal support posts.
     for (const side of [-1, 1]) {
-        box(root, .32, 1.85, .32, 0, 1, side * half, dark);
-        box(root, .40, .12, .40, 0, 1.96, side * half);
+        box(root, GATE_POST.width, 1.85, GATE_POST.width, 0, 1, side * half, dark);
+        box(root, GATE_POST.capWidth, .12, GATE_POST.capWidth, 0, 1.96, side * half);
     }
 
     // One gate panel, hinged on the negative-Z post.

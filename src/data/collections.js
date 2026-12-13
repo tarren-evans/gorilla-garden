@@ -51,11 +51,12 @@ export function getCollectionEntries({ unlockedFarms = [], counts = {}, catalog 
 }
 
 // Read on demand from the active adventure; never retain or persist a second inventory.
-export function createLiveCollections({ readFarming, readUnlockedFarms }) {
+export function createLiveCollections({ readFarming, readUnlockedFarms, readCounts = () => ({}), catalog = COLLECTION_CATALOG }) {
     return Object.freeze({
         getEntries() {
             return getCollectionEntries({
-                counts: getLegacyCollectionCounts(readFarming()),
+                counts: {...getLegacyCollectionCounts(readFarming()),...readCounts()},
+                catalog,
                 unlockedFarms: readUnlockedFarms()
             });
         }
@@ -71,11 +72,11 @@ export function getFirstDiscovery(key, before, after, catalog = COLLECTION_CATAL
 }
 
 // Optional save metadata: malformed or obsolete keys never invalidate farming progress.
-export function createDiscoveryTracker(saved, readFarming) {
+export function createDiscoveryTracker(saved, readFarming, readCounts = () => ({}), catalog = COLLECTION_CATALOG) {
     const unseen = new Set();
     function valid(key) {
-        return typeof key === 'string' && COLLECTION_CATALOG.some(item => item.key === key && item.implemented) &&
-            (getLegacyCollectionCounts(readFarming())[key] ?? 0) > 0;
+        return typeof key === 'string' && catalog.some(item => item.key === key && item.implemented) &&
+            (({...getLegacyCollectionCounts(readFarming()),...readCounts()})[key] ?? 0) > 0;
     }
     if (Array.isArray(saved?.unseen)) {
         for (const key of saved.unseen) if (valid(key)) unseen.add(key);

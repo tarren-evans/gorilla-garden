@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { FARM_CONNECTIONS } from '../src/world/connections.js';
+import { createConnectionAccess } from '../src/world/connection-access.js';
+for (const c of FARM_CONNECTIONS) {
+    const unlocked = new Set([c.from]);
+    const loaded = new Map([[c.from, {}]]);
+    let calls = 0, open = false;
+    const gate = { open(animate) { calls++; open = !animate; }, update() { open = true; }, isOpen: () => open };
+    const access = createConnectionAccess(c, { isUnlocked: id => unlocked.has(id) }, loaded, gate);
+    assert.equal(access.sync(), false);
+    unlocked.add(c.to);
+    assert.equal(access.sync(), false);
+    loaded.set(c.to, {});
+    assert.equal(access.canTraverse(), false);
+    assert.equal(access.sync(), true);
+    assert.equal(access.sync(), false);
+    assert.equal(access.canTraverse(), false);
+    access.update(.1);
+    assert.equal(access.canTraverse(), true);
+    assert.equal(calls, 1);
+    unlocked.delete(c.to);
+    assert.equal(access.canTraverse(), false);
+    unlocked.add(c.to);
+    loaded.delete(c.to);
+    assert.equal(access.canTraverse(), false);
+    loaded.set(c.to, {});
+    const restored = createConnectionAccess(c, { isUnlocked: id => unlocked.has(id) }, loaded, gate);
+    assert.equal(restored.sync(false), true);
+    assert.equal(restored.canTraverse(), true);
+}
+console.log('22 connection access policies: locked, unloaded, animated, restored and idempotent PASS');

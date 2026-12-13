@@ -7,7 +7,7 @@ for (const crop of Object.values(CROP_DEFINITIONS)) {
 }
 assert.ok(getItemIcon('water'));
 assert.equal(getItemIcon('credits').label, 'CamCamCredits');
-assert.equal(ITEM_ICON_IDS.length, 9);
+assert.equal(ITEM_ICON_IDS.length, 13);
 assert.equal(new Set(ITEM_ICON_IDS.map(itemIconMarkup)).size, ITEM_ICON_IDS.length);
 for (const id of ITEM_ICON_IDS) {
     assert.ok(Object.isFrozen(getItemIcon(id)));

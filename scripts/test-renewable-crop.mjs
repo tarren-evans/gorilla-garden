@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { createRenewablePlot, plantRenewable, waterRenewable, advanceRenewable, harvestRenewable } from '../src/gameplay/renewable-crop.js';
+const crop = { id: 'testBerry', growthSeconds: 40, regrowthSeconds: 20 };
+const p = createRenewablePlot('berry-1');
+assert.equal(plantRenewable(p,crop,0),false);
+assert.equal(plantRenewable(p,crop,1),true);
+assert.equal(plantRenewable(p,crop,1),false);
+advanceRenewable(p,crop,100); assert.equal(p.elapsed,0);
+assert.equal(waterRenewable(p,0),false);
+assert.equal(waterRenewable(p,1),true);
+assert.equal(waterRenewable(p,1),false);
+advanceRenewable(p,crop,20); assert.equal(p.stage,'growing');
+advanceRenewable(p,crop,20); assert.equal(p.stage,'mature');
+const before = {...p};
+assert.equal(harvestRenewable(p,()=>false),false); assert.deepEqual(p,before);
+let collected=0;
+const collect=()=>{collected++;return true;};
+assert.equal(harvestRenewable(p,collect),true);
+assert.equal(p.established,true); assert.equal(p.cropId,crop.id); assert.equal(p.stage,'planted');
+assert.equal(harvestRenewable(p,collect),false);
+advanceRenewable(p,crop,100); assert.equal(p.elapsed,0);
+for(let i=0;i<3;i++) {
+    assert.equal(waterRenewable(p,1),true);
+    advanceRenewable(p,{...crop,id:'other'},100); assert.equal(p.elapsed,0);
+    advanceRenewable(p,crop,NaN); assert.equal(p.elapsed,0);
+    advanceRenewable(p,crop,19); assert.notEqual(p.stage,'mature');
+    advanceRenewable(p,crop,100); assert.equal(p.elapsed,20);
+    assert.equal(harvestRenewable(p,collect),true);
+}
+assert.equal(collected,4);
+assert.equal(createRenewablePlot('berry-2').established,false);
+console.log('Renewable lifecycle: initial growth, repeat harvests, water gating, failed transaction and isolation PASS');

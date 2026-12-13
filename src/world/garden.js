@@ -1,3 +1,4 @@
+import { FENCE_POST } from './fence-layout.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 import { LEVEL_ONE } from '../data/levels.js';
@@ -47,9 +48,6 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     // Raised garden island.
     box(world.width, 0.8, world.depth, materials.base, 0, -0.5, 0);
     box(world.width, 0.2, world.depth, materials.grass, 0, 0, 0);
-
-    // Entrance walkway.
-    box(2.6, 0.04, 5, materials.path, 0, 0.13, halfDepth - 2.6);
 
     // Nine individually addressable garden plots.
     const plots = [];
@@ -113,13 +111,13 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     // Fence construction.
     function post(x, z) {
         box(
-            0.28, 1.45, 0.28,
+            FENCE_POST.width, 1.45, FENCE_POST.width,
             materials.wood,
             x, 0.825, z
         );
 
         box(
-            0.38, 0.16, 0.38,
+            FENCE_POST.capWidth, 0.16, FENCE_POST.capWidth,
             materials.woodLight,
             x, 1.58, z
         );

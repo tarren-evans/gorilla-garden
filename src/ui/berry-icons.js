@@ -1,0 +1,6 @@
+import { itemIconMarkup } from './item-icons.js';
+const strawberry='<path d="M8 17Q24 8 40 17Q44 30 24 45Q4 30 8 17Z" fill="#e74b48" stroke="#a92e35" stroke-width="2"/><path d="M24 16 10 9 20 9 24 3 28 9 38 9Z" fill="#4d993f"/><path d="M15 22l2 3m10-5 1 3m7 2-2 3m-12 3 1 3m5 3 1 3" stroke="#ffe3a0" stroke-width="2" stroke-linecap="round"/>';
+const blueberry='<g fill="#5369b8" stroke="#303f80" stroke-width="2"><circle cx="16" cy="19" r="12"/><circle cx="33" cy="23" r="12"/><circle cx="23" cy="35" r="12"/></g><path d="m16 10 2 4 4 1-4 2-2 4-2-4-4-2 4-1Zm17 4 2 4 4 1-4 2-2 4-2-4-4-2 4-1Zm-10 12 2 4 4 1-4 2-2 4-2-4-4-2 4-1Z" fill="#29366e"/><path d="M22 8Q30 0 39 6Q32 13 22 8" fill="#559b45"/>';
+const packet=(body,color)=>`<path fill="#e9d2a1" stroke="#967047" stroke-width="2" d="M10 5H38L35 12 40 43H8L13 12Z"/><path fill="${color}" d="M12 16H36V34H12Z"/><g transform="translate(14 17) scale(.42)">${body}</g><path stroke="#967047" stroke-width="2" d="M13 10H35M12 39H36"/>`;
+const art=Object.freeze({strawberry,blueberry,strawberrySeed:packet(strawberry,'#f4a1a1'),blueberrySeed:packet(blueberry,'#a9b5eb')});
+export function berryIconMarkup(id) {return Object.hasOwn(art,id)?`<svg class="item-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${art[id]}</svg>`:itemIconMarkup(id);}

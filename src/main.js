@@ -1,4 +1,5 @@
 import { createHarvestBanners } from './ui/harvest-banners.js';
+import { BERRY_COLLECTION_CATALOG } from "./data/berry-collections.js";
 import { createLiveCollections, createDiscoveryTracker } from './data/collections.js';
 import { itemIconMarkup } from './ui/item-icons.js';
 import { createCountrysideSky } from './world/countryside-sky.js';
@@ -14,7 +15,7 @@ import { createOverheadControls } from './player/overhead-controls.js';
 import { createGameNavigation } from './ui/navigation.js';
 import {
     createFarmingSystem,
-    validateFarmingSave, validateVegetableSave
+    validateFarmingSave, validateVegetableSave, validateBerrySave
 } from './gameplay/farming.js';
 
 import {
@@ -102,7 +103,8 @@ function initialize() {
         testExpansion,
 
         validate(data) {
-            return (testExpansion ? data.unlockedFarms.length === 2 : data.unlockedFarms.length <= 2) &&
+            return (testExpansion ? data.unlockedFarms.length === 2 : data.unlockedFarms.length <= 3) &&
+                validateBerrySave(data.farming.berries, data.unlockedFarms.includes(3)) &&
                 validateVegetableSave(data.farming.vegetables, data.unlockedFarms.includes(2)) &&
                 validateFarmingSave(
                     data.farming,
@@ -119,6 +121,7 @@ function initialize() {
     if (savedAdventure?.unlockedFarms.includes(2) && !world.getFarmStatus(2).unlocked) {
         world.commitExpansion(world.prepareExpansion(), false);
     }
+    if (savedAdventure?.unlockedFarms.includes(3)) world.commitExpansion(world.prepareExpansion(3), false);
     let adventureStarted = savedAdventure !== null;
     let resettingAdventure = false;
     let lastSaveTime = 0;
@@ -213,7 +216,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.3 // GARDEN BLOOM
+            v0.0.4 // BERRY BLOOM
         </div>
 
         <button
@@ -346,13 +349,13 @@ function initialize() {
             saveAdventure();
         },
         onExpansionPurchase(status, state) {
-            if (!adventureStarted || resettingAdventure || testExpansion || status.nextFarmId !== 2 || world.getFarmStatus(2).unlocked) return false;
+            if (!adventureStarted || resettingAdventure || testExpansion || ![2,3].includes(status.nextFarmId) || world.getFarmStatus(status.nextFarmId).unlocked) return false;
             let prepared;
-            try { prepared = world.prepareExpansion(); } catch (error) { console.error(error); return false; }
+            try { prepared = world.prepareExpansion(status.nextFarmId); } catch (error) { console.error(error); return false; }
             if (!prepared) return false;
             const before = state.exportSave();
             if (!state.spendExpansion(status.cost)) return false;
-            if (!saveAdventure([1, 2])) {
+            if (!saveAdventure([...world.getLoadedFarmIds(), status.nextFarmId])) {
                 state.restoreSave(before);
                 return false;
             }
@@ -365,10 +368,12 @@ function initialize() {
         }
     });
 
-    discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave());
+    discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave(), () => farming.state.berryCounts(), BERRY_COLLECTION_CATALOG);
     const collections = createLiveCollections({
         readFarming: () => farming.state.exportSave(),
-        readUnlockedFarms: () => world.getLoadedFarmIds()
+        readUnlockedFarms: () => world.getLoadedFarmIds(),
+        readCounts: () => farming.state.berryCounts(),
+        catalog: BERRY_COLLECTION_CATALOG
     });
 
     function saveAdventure(ownership = world.getLoadedFarmIds()) {
@@ -473,6 +478,7 @@ function initialize() {
         }
 
         world.update(delta);
+        sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
         sky.update(delta);
         playerAnimation.update(delta);
         cameraSystem.update(delta);
@@ -564,6 +570,7 @@ function initialize() {
         if (contextLost) return;
 
         if (navigation?.isPlaying()) {
+            sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
             sky.follow(cameraSystem.getCamera());
             renderer.render(scene, cameraSystem.getCamera());
             return;
@@ -575,6 +582,7 @@ function initialize() {
 
         try {
             props.avatar.visible = true;
+            sky.setCloudVisibility(true);
             sky.follow(presentationCamera);
             renderer.render(scene, presentationCamera);
         } finally {
@@ -754,6 +762,7 @@ function initialize() {
         }
         button('Unlock all built farms', () => {
             if (!world.getLoadedFarm(2)) world.commitExpansion(world.prepareExpansion(), false);
+            if (!world.getLoadedFarm(3)) world.commitExpansion(world.prepareExpansion(3), false);
             farming.refresh(); refreshFarms(); saveAdventure();
         });
         refreshFarms(); panel.append(select);

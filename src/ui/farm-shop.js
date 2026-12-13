@@ -1,3 +1,4 @@
+import { berryShopMarkup } from "./berry-shop.js";
 import { getCropSeedCost, getCropSaleValue } from '../data/crops.js';
 import { itemIconMarkup } from './item-icons.js';
 import {
@@ -13,6 +14,7 @@ export function createFarmShopUI({
     getExpansion,
     onExpand = () => false,
     getVegetables = () => null,
+    getBerryOffers = () => [], berryNearby = () => false, berryTransact = () => 0,
     seedCapacity,
     onChange,
     onTransaction
@@ -175,6 +177,11 @@ export function createFarmShopUI({
         actionArt(buttons['buy-'+crop], 'Buy', crop+'Seed', 1, getCropSeedCost(crop));
         actionArt(buttons['sell-'+crop], 'Sell', crop, 1, getCropSaleValue(crop));
     }
+    const berryCards=document.createElement('div');
+    berryCards.className='farm-shop-grid'; berryCards.hidden=true;
+    overlay.querySelector('.farm-shop-grid').after(berryCards);
+    const annualGrid=overlay.querySelector('.farm-shop-grid');
+    let berryMode=false, berrySignature='';
     let opened = false;
     let previousFocus = null;
 
@@ -189,6 +196,13 @@ export function createFarmShopUI({
 
         const inventory = state.snapshot();
         const expansion = getExpansion();
+        setText(overlay.querySelector('.farm-shop-expansion h3'), expansion.nextFarmId===3?'Next Farm: Berry Garden':'Next Farm: Vegetable Patch');
+        if (berryMode) {
+            setText(elements.coins,String(inventory.coins));
+            const offers=getBerryOffers(); const signature=JSON.stringify(offers);
+            if(signature!==berrySignature){berryCards.innerHTML=berryShopMarkup(offers);berrySignature=signature;}
+            return;
+        }
         const veg=getVegetables();
         vegetableCards.hidden=!veg;
         for(const crop of ['lettuce','tomato']) {
@@ -252,7 +266,7 @@ export function createFarmShopUI({
 
         setText(
             elements.objective,
-            `Harvest carrots: ${Math.min(
+            `${objective.label}: ${Math.min(
                 objective.current,
                 objective.target
             )}/${objective.target}`
@@ -278,7 +292,7 @@ export function createFarmShopUI({
         setText(
             elements['expansion-status'],
             expansion.alreadyUnlocked
-                ? 'Vegetable Patch is open!'
+                ? 'Berry Garden is open!'
                 : expansion.eligible
                     ? 'Requirements complete! Ready to expand.'
                     : 'Keep growing and selling!'
@@ -296,8 +310,13 @@ export function createFarmShopUI({
         buttons.expand.disabled = !expansion.eligible;
     }
 
-    function open() {
-        if (opened) return false;
+    function open(mode) {
+        if (opened || (mode==='berry' && !berryNearby())) return false;
+        berryMode=mode==='berry'; berryCards.hidden=!berryMode; annualGrid.hidden=berryMode;
+        overlay.querySelector('.farm-shop-heading h2').textContent=berryMode?'Berry Shop':'Farm Shop';
+        overlay.querySelector('.farm-shop-heading small').textContent=berryMode?'BERRY GARDEN':'MY FIRST GARDEN';
+        for(const id of ['seeds','carrots','golden-carrots']) elements[id].parentElement.hidden=berryMode;
+        berrySignature='';
 
         previousFocus = document.activeElement;
         opened = true;
@@ -410,6 +429,13 @@ export function createFarmShopUI({
         return changed;
     }
 
+    berryCards.addEventListener('click',event=>{
+        const button=event.target.closest('button[data-action][data-crop]');
+        if(!opened||!berryMode||document.hidden||!button||button.disabled)return;
+        const result=berryTransact(button.dataset.action,button.dataset.crop);
+        setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
+        refresh(); if(result)onTransaction();
+    });
     overlay.addEventListener('click', event => {
         const button = event.target.closest(
             'button[data-shop-action]'

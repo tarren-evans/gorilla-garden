@@ -85,3 +85,12 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Accepted production: 58 modules, JS gzip 175.78 kB, CSS gzip 5.06 kB, nine cached resources. Mobile performance and independent browser restart persistence verification pending.
 - Next: prepare v0.0.3 GARDEN BLOOM for PWA mobile testing, then commit, merge and push after release checks. Batch 17 farm connections and Batch 18 Berry Garden deferred until publication.
 - No commit or publication at this checkpoint.
+
+
+## Step 17.7 accepted Batch 17 checkpoint (2026-12-12)
+- Published baseline v0.0.3 GARDEN BLOOM, HEAD d2f5d636a22e57098447a95010fb6014f764c6bb. Batch 17 remains uncommitted.
+- Shared connection geometry, fence layout, access controller and traversal layout. 15 planned farms, 22 connections, 44 reciprocal openings, 330 progression scenarios and 15 reachable stages validated in simulation.
+- Farm 01 and 02 grass interiors, gravel bridge, gate progression and collision manually accepted. Future farms are not yet playable.
+- Clouds hidden in overhead gameplay, continuous drift retained, hidden matrix writes suspended; first-person and menu atmosphere preserved. User accepted visual result.
+- Accepted build: 61 modules, JS gzip 176.38 kB, CSS gzip 5.06 kB, cache e57095e1db497fe958a0bf6f. Mobile performance not measured for Batch 17.
+- Next: Batch 18 Farm 03 Berry Garden, reusable berry lifecycle, progression and persistence; preserve published release until separate publication checkpoint.

@@ -32,6 +32,10 @@ export function createCountrysideSky(scene) {
   const step=Math.max(0,Math.min(.1,Number.isFinite(delta)?delta:0));
   if(!step) return;
   elapsed=(elapsed+step)%(SKY.period/SKY.speed);
+  if (!clouds.visible) return;
+  refreshClouds();
+ }
+ function refreshClouds(){
   const matrices=clouds.instanceMatrix.array;
   let i=0;
   for(const c of layout) {
@@ -40,5 +44,10 @@ export function createCountrysideSky(scene) {
   }
   clouds.instanceMatrix.needsUpdate=true;
  }
- return {update,follow(camera){dome.position.copy(camera.position);}};
+ function setCloudVisibility(visible){
+  if(clouds.visible===visible) return;
+  clouds.visible=visible;
+  if(visible) refreshClouds();
+ }
+ return {update,setCloudVisibility,follow(camera){dome.position.copy(camera.position);}};
 }

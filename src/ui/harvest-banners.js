@@ -49,8 +49,8 @@ export function createHarvestBanners(app) {
             if (!item) return;
             if (item.discovery) sound(item.rare);
             const last = queue.at(-1);
-            if (!item.discovery && last && !last.discovery && last.id === item.id) { last.quantity++; last.completed ||= item.completed; }
-            else queue.push({ ...item, quantity: 1 });
+            if (!item.discovery && last && !last.discovery && last.id === item.id) { last.quantity += Number.isSafeInteger(event.quantity) && event.quantity>0 ? event.quantity : 1; last.completed ||= item.completed; }
+            else queue.push({ ...item, quantity: Number.isSafeInteger(event.quantity) && event.quantity>0 ? event.quantity : 1 });
             if (timer === null) next();
         },
         clear() { clearTimeout(timer); timer = null; queue.length = 0; node.hidden = true; }

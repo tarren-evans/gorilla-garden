@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createBerryEconomy} from '../src/gameplay/berry-economy.js';
+import {createBerryGameplay} from '../src/gameplay/berry-gameplay.js';
+import {createBerryShopServices,berryShopMarkup,berryInventoryMarkup} from '../src/ui/berry-shop.js';
+import {berryIconMarkup} from '../src/ui/berry-icons.js';
+import {berryFarmLayout} from '../src/world/berry-layout.js';
+const r={coins:55,totalSpent:0,totalEarned:0,water:5,berries:Object.fromEntries(['strawberry','blueberry'].map(id=>[id,{seeds:0,produce:0,harvested:0,sold:0}]))};
+let unlocked=false;const e=createBerryEconomy(r,()=>unlocked),g=createBerryGameplay(r,()=>unlocked),s=createBerryShopServices(e,()=>unlocked);
+const {tile,level}=berryFarmLayout(),x=tile.x+level.stations.shop.x,z=tile.z+level.stations.shop.z;
+assert.equal(s.transact('buy','strawberry',x,z),0);unlocked=true;
+assert.equal(s.transact('buy','strawberry',x+10,z),0);assert.equal(s.transact('buy','strawberry',x,z),20);assert.equal(s.transact('buy','blueberry',x,z),35);assert.equal(r.coins,0);assert.equal(e.transact('strawberry','buy'),0);
+for(const id of ['farm-3-plot-1','farm-3-plot-5']) {assert.ok(g.plant(id));assert.ok(g.water(id));}g.advance(90);assert.ok(g.harvest('farm-3-plot-1'));assert.ok(g.harvest('farm-3-plot-5'));
+assert.equal(e.transact('strawberry','sell',3),24);assert.equal(e.transact('blueberry','sell',4),40);assert.equal(r.coins,64);assert.equal(r.totalSpent,55);assert.equal(r.totalEarned,64);assert.equal(e.transact('blueberry','sell'),0);
+assert.equal(e.transact('__proto__','buy'),0);assert.equal(e.transact('strawberry','buy',-1),0);r.berries.strawberry.seeds=99;assert.equal(e.transact('strawberry','buy'),0);r.berries.strawberry.seeds=0;
+assert.ok(g.water('farm-3-plot-1'));g.advance(30);assert.ok(g.harvest('farm-3-plot-1'));r.coins=Number.MAX_SAFE_INTEGER;assert.equal(e.transact('strawberry','sell'),0);assert.equal(r.berries.strawberry.produce,3);
+const icons=['strawberry','blueberry','strawberrySeed','blueberrySeed'].map(berryIconMarkup);assert.equal(new Set(icons).size,4);assert.ok(icons.every(v=>v.startsWith('<svg')));assert.ok(berryShopMarkup(e.offers()).includes('data-action="sell"'));assert.ok(berryInventoryMarkup(e.offers()).includes('3 berries'));
+console.log('Berry economy: shared ledger, access, purchase, harvest, sale, conservation, overflow and four icons PASS');

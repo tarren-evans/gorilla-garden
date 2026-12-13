@@ -1,3 +1,4 @@
+import { farmFenceOpenings } from './fence-layout.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 
@@ -59,7 +60,7 @@ export function createVegetableFarm(parent) {
     const garden = createGarden(
         parent,
         level,
-        { west: 2, south: 0 }
+        farmFenceOpenings(2, [1, 3], { south: 0 })
     );
 
     garden.group.name = 'Farm 02 - Vegetable Patch';
@@ -192,11 +193,6 @@ export function createVegetableFarm(parent) {
         }
     }
 
-    box(
-        7, 0.025, 3.6, 0xe8cf97,
-        -9.5, 0.116, 0
-    );
-
     return {
         id: 2,
         tile,
@@ -220,40 +216,41 @@ export function createVegetableFarm(parent) {
     };
 }
 
-export function createFarmPath(parent) {
-    const connection = getConnectionBetween(1, 2);
+export function createFarmPath(parent, connection = getConnectionBetween(1, 2)) {
     const root = new THREE.Group();
 
-    root.name = 'Farm 01-02 Connection';
+    root.name = `Farm ${connection.from}-${connection.to} Connection`;
+    root.position.set(connection.x,0,connection.z);
+    root.rotation.y = {east:0,west:Math.PI,north:Math.PI/2,south:-Math.PI/2}[connection.direction];
     parent.add(root);
 
     const { box } = createBuilder(root);
 
     box(
         4, 0.8, 4, 0x568b36,
-        connection.x, -0.5, connection.z
+        0, -0.5, 0
     );
 
     box(
         4, 0.2, 4, 0x82c94f,
-        connection.x, 0, connection.z
+        0, 0, 0
     );
 
     box(
         6, 0.025, 3.6, 0xe8cf97,
-        connection.x, 0.116, connection.z
+        0, 0.116, 0
     );
 
     for (const side of [-1, 1]) {
         const z = side * 2;
 
-        for (const x of [13, 15, 17]) {
+        for (const x of [-2, 0, 2]) {
             box(0.28, 1.45, 0.28, 0xb77b42, x, 0.825, z);
             box(0.38, 0.16, 0.38, 0xe0ad69, x, 1.58, z);
         }
 
         for (const y of [0.65, 1.18]) {
-            box(6, 0.18, 0.16, 0xe0ad69, 15, y, z);
+            box(6, 0.18, 0.16, 0xe0ad69, 0, y, z);
         }
     }
 
