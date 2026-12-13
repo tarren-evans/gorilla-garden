@@ -1,3 +1,5 @@
+import { getCropSeedCost, getCropSaleValue } from '../data/crops.js';
+import { itemIconMarkup } from './item-icons.js';
 import {
     ECONOMY_SETTINGS,
     getSeedOffer,
@@ -46,7 +48,7 @@ export function createFarmShopUI({
             <div class="farm-shop-grid">
                 <section class="farm-shop-card">
                     <h3>Buy Seeds</h3>
-                    <p>Grow more delicious carrots!</p>
+
 
                     <button type="button" data-shop-action="buy-one">
                         1 Seed - ${ECONOMY_SETTINGS.singleSeedPrice} Coins
@@ -65,7 +67,7 @@ export function createFarmShopUI({
 
                 <section class="farm-shop-card">
                     <h3>Sell Carrots</h3>
-                    <p>Earn ${ECONOMY_SETTINGS.carrotSalePrice} coins per carrot.</p>
+
 
                     <button type="button" data-shop-action="sell-one">
                         Sell 1 Carrot
@@ -113,6 +115,18 @@ export function createFarmShopUI({
         </div>
     `;
 
+    // Keep existing balance text and transaction controls intact.
+    for (const [elementId, iconId] of [
+        ['shop-coins', 'credits'], ['shop-seeds', 'carrotSeed'], ['shop-carrots', 'carrot'],
+        ['shop-golden-carrots', 'goldenCarrot']
+    ]) {
+        const element = overlay.querySelector(`#${elementId}`);
+        const icon = document.createElement('span');
+        icon.className = 'item-icon-slot';
+        icon.innerHTML = itemIconMarkup(iconId);
+        element.before(icon);
+        icon.appendChild(element);
+    }
     app.appendChild(overlay);
 
     const elements = {};
@@ -140,11 +154,27 @@ export function createFarmShopUI({
         buttons[button.dataset.shopAction] = button;
     }
 
+    function actionArt(button, verb, icon, quantity, price) {
+        const label = `${verb} ${quantity} ${icon === 'carrotSeed' ? 'carrot seeds' : icon} ${price === null ? 'free' : `for ${price} CamCamCredits`}`;
+        if (button.getAttribute('aria-label') === label) return;
+        button.setAttribute('aria-label', label);
+        button.classList.add('shop-visual-action');
+        button.innerHTML = `<span>${verb}</span>${itemIconMarkup(icon)}<span>${quantity}</span><span class="shop-action-price">${price === null ? 'Free' : `${itemIconMarkup('credits')}${price}`}</span>`;
+    }
+    actionArt(buttons['buy-one'], 'Buy', 'carrotSeed', 1, getSeedOffer(1).cost);
+    actionArt(buttons['buy-five'], 'Buy', 'carrotSeed', 5, getSeedOffer(5).cost);
+    actionArt(buttons['free-seeds'], 'Get', 'carrotSeed', ECONOMY_SETTINGS.emergencySeeds, null);
+    actionArt(buttons['sell-one'], 'Sell', 'carrot', 1, ECONOMY_SETTINGS.carrotSalePrice);
+    actionArt(buttons['sell-golden'], 'Sell', 'goldenCarrot', 1, ECONOMY_SETTINGS.goldenCarrotSalePrice);
     const vegetableCards = document.createElement('section');
-    vegetableCards.className='farm-shop-card';
-    vegetableCards.innerHTML='<h3>Vegetable Seeds and Produce</h3>'+['lettuce','tomato'].map(c=>'<p data-stock="'+c+'"></p><button type="button" data-shop-action="buy-'+c+'">Buy '+c+' seed</button><button type="button" data-shop-action="sell-'+c+'">Sell '+c+'</button>').join('');
+    vegetableCards.className = 'farm-shop-card';
+    vegetableCards.innerHTML = '<h3>Vegetables</h3>' + ['lettuce', 'tomato'].map(c => `<div class="shop-vegetable-stock" data-stock="${c}">${itemIconMarkup(c+'Seed')}<span data-seeds></span>${itemIconMarkup(c)}<span data-produce></span></div><button type="button" data-shop-action="buy-${c}"></button><button type="button" data-shop-action="sell-${c}"></button>`).join('');
     overlay.querySelector('.farm-shop-grid').appendChild(vegetableCards);
-    for(const b of vegetableCards.querySelectorAll('button')) buttons[b.dataset.shopAction]=b;
+    for (const button of vegetableCards.querySelectorAll('button')) buttons[button.dataset.shopAction] = button;
+    for (const crop of ['lettuce', 'tomato']) {
+        actionArt(buttons['buy-'+crop], 'Buy', crop+'Seed', 1, getCropSeedCost(crop));
+        actionArt(buttons['sell-'+crop], 'Sell', crop, 1, getCropSaleValue(crop));
+    }
     let opened = false;
     let previousFocus = null;
 
@@ -161,31 +191,31 @@ export function createFarmShopUI({
         const expansion = getExpansion();
         const veg=getVegetables();
         vegetableCards.hidden=!veg;
-        for(const [crop,cost,value] of [['lettuce',4,18],['tomato',5,25]]) {
+        for(const crop of ['lettuce','tomato']) {
+            const cost = getCropSeedCost(crop);
             const v=veg?.[crop];
             const buy=buttons['buy-'+crop], sell=buttons['sell-'+crop];
             buy.disabled=!v||inventory.coins<cost||v.seeds>=seedCapacity;
             sell.disabled=!v||v.produce<1;
-            buy.textContent='Buy '+crop+' seed - '+cost+' Coins';
-            sell.textContent='Sell '+crop+' - '+value+' Coins';
-            vegetableCards.querySelector('[data-stock="'+crop+'"]').textContent=v?crop+': '+v.seeds+' seeds / '+v.produce+' produce':'';
+            const stock = vegetableCards.querySelector(`[data-stock="${crop}"]`);
+            setText(stock.querySelector('[data-seeds]'), String(v?.seeds ?? 0));
+            setText(stock.querySelector('[data-produce]'), String(v?.produce ?? 0));
+            stock.setAttribute('aria-label', `${crop}: ${v?.seeds ?? 0} seeds, ${v?.produce ?? 0} produce`);
         }
 
-        setText(elements.coins, `${inventory.coins} Coins`);
-        elements.coins.style.display='inline-flex'; elements.coins.style.alignItems='center';
-        if(!elements.coins.previousElementSibling?.classList.contains('camcam-coin')) {
-            const coin=document.createElement('span'); coin.className='camcam-coin'; coin.textContent='C\u00b3';
-            coin.style.cssText='display:inline-grid;place-items:center;width:2em;height:2em;border:3px solid #bd791e;border-radius:50%;background:linear-gradient(135deg,#fff0a0,#e5a42b);color:#75420c;font-weight:900;box-shadow:inset 0 0 0 2px #ffe19a';
-            elements.coins.before(coin);
-        }
-        setText(elements.seeds, `Seeds: ${inventory.seeds}`);
-        setText(elements.carrots, `Carrots: ${inventory.carrots}`);
+        setText(elements.coins, String(inventory.coins));
+        elements.coins.setAttribute('aria-label', `${inventory.coins} CamCamCredits`);
+        setText(elements.seeds, String(inventory.seeds));
+        setText(elements.carrots, String(inventory.carrots));
 
         setText(
             elements['golden-carrots'],
-            `Golden: ${inventory.goldenCarrots}`
+            String(inventory.goldenCarrots)
         );
 
+        elements.seeds.setAttribute('aria-label', `${inventory.seeds} carrot seeds`);
+        elements.carrots.setAttribute('aria-label', `${inventory.carrots} carrots`);
+        elements['golden-carrots'].setAttribute('aria-label', `${inventory.goldenCarrots} golden carrots`);
         const single = getSeedOffer(1);
         const bundle = getSeedOffer(5);
 
@@ -209,15 +239,14 @@ export function createFarmShopUI({
         buttons['sell-all'].disabled =
             inventory.carrots + inventory.goldenCarrots < 1;
 
-        setText(
-            buttons['sell-all'],
-            inventory.carrots + inventory.goldenCarrots > 0
-                ? `Sell All - ${getProduceSaleValue(
-                    inventory.carrots,
-                    inventory.goldenCarrots
-                )} Coins`
-                : 'Sell All Produce'
-        );
+        const total = getProduceSaleValue(inventory.carrots, inventory.goldenCarrots);
+        const sellAll = buttons['sell-all'];
+        const allLabel = `Sell all carrots for ${total} CamCamCredits`;
+        if (sellAll.getAttribute('aria-label') !== allLabel) {
+            sellAll.setAttribute('aria-label', allLabel);
+            sellAll.classList.add('shop-visual-action');
+            sellAll.innerHTML = `<span>Sell All</span>${itemIconMarkup('carrot')}${itemIconMarkup('goldenCarrot')}<span class="shop-action-price">${itemIconMarkup('credits')}${total}</span>`;
+        }
 
         const objective = expansion.objectives[0];
 

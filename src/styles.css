@@ -1193,3 +1193,118 @@ body {
     border-color: #c79523;
     color: #59400b;
 }
+
+/* Shared item illustrations (Batch 15.1). */
+.item-icon { width: 2rem; height: 2rem; display: inline-block; flex: 0 0 auto; vertical-align: middle; }
+.item-icon-slot { display: inline-flex; align-items: center; gap: .25rem; }
+.farm-shop-card > .item-icon { float: left; margin-right: .35rem; }
+
+/* Shared CamCamCredits artwork. */
+.level-badge, .credit-balance { display: inline-flex; align-items: center; gap: .3rem; }
+.credit-balance .item-icon { width: 1.5em; height: 1.5em; }
+.credit-count { font-variant-numeric: tabular-nums; }
+
+/* Compact illustrated inventory; retain existing safe-area placement. */
+.farming-inventory { gap: 4px; }
+.farming-inventory .inventory-item {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 6px; border: 2px solid #c2e69a; border-radius: 10px;
+    background: rgba(44, 85, 35, .94); color: #fff8db;
+    font-weight: 800; white-space: nowrap;
+}
+.farming-inventory .inventory-item[hidden] { display: none; }
+.farming-inventory .inventory-count {
+    padding: 0; border: 0; background: none; color: inherit;
+    font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.farming-inventory .item-icon { width: 25px; height: 25px; }
+@media (orientation: landscape) and (max-height: 550px) {
+    .farming-inventory .inventory-item { padding: 2px 4px; gap: 2px; }
+    .farming-inventory .item-icon { width: 21px; height: 21px; }
+    .farming-inventory .inventory-count { font-size: 12px; }
+}
+
+/* Illustrated shop actions; words retained for action clarity. */
+.farm-shop-panel .shop-visual-action { display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 40px; }
+.shop-visual-action .item-icon { width: 26px; height: 26px; flex-shrink: 0; }
+.shop-action-price { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.shop-vegetable-stock { display: flex; align-items: center; gap: 5px; font-weight: 800; }
+.shop-vegetable-stock .item-icon { width: 24px; height: 24px; }
+.farm-shop-card[hidden] { display: none; }
+@media (orientation: landscape) and (max-height: 550px) {
+    .farm-shop-panel .shop-visual-action { min-height: 34px; gap: 3px; }
+    .shop-visual-action .item-icon { width: 21px; height: 21px; }
+}
+
+/* Batch 15.6: responsive economy controls. */
+.farm-shop-panel { min-width: 0; min-height: 0; }
+.farm-shop-card, .farm-shop-heading > div { min-width: 0; }
+.farm-shop-panel .shop-visual-action { min-height: 44px; flex-wrap: wrap; }
+.shop-action-price { flex: 0 0 auto; }
+.farm-shop-balances > * { min-width: 0; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 550px) {
+    .farming-inventory {
+        left: max(12px, calc(env(safe-area-inset-left) + 8px));
+        right: max(12px, calc(env(safe-area-inset-right) + 8px));
+        margin-inline: auto;
+        transform: none;
+        max-width: 42%;
+        width: max-content;
+    }
+    .farm-shop-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+    .farm-shop-panel { padding: 10px; }
+    .farm-shop-balances { gap: 5px; }
+    .farm-shop-panel .shop-visual-action { min-height: 44px; }
+    .farming-interaction { width: clamp(112px, 21vw, 180px); }
+    #farm-action { min-height: 48px; padding: 6px; font-size: clamp(14px, 2.4vw, 18px); }
+}
+@media (orientation: landscape) and (max-height: 550px) and (max-width: 740px) {
+    .movement-joystick { width: clamp(88px, 27vmin, 120px); }
+    .farming-inventory { max-width: 36%; }
+    .farming-inventory .inventory-item { padding: 2px 3px; }
+    .farming-inventory .item-icon { width: 20px; height: 20px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+    .farm-shop-panel { padding: 12px; }
+    .farm-shop-balances { gap: 6px; padding: 6px; }
+    .farming-inventory { max-width: 90%; }
+    .farming-interaction { width: clamp(110px, 38vw, 170px); }
+    .movement-joystick { width: clamp(100px, 30vw, 150px); }
+}
+
+
+/* Collections: shared item illustrations, state and discovery emphasis. */
+.garden-collection-card { position: relative; min-width: 0; padding: 16px 6px 12px; }
+.garden-collection-symbol { position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
+.garden-collection-symbol .item-icon { width: 52px; height: 52px; }
+.collection-available .garden-collection-symbol .item-icon { filter: grayscale(1); opacity: .75; }
+.collection-locked { background: #354b35; border-color: #71816b; }
+.collection-locked .garden-collection-symbol .item-icon { filter: grayscale(1) brightness(.45); }
+.collection-lock { position: absolute; right: 0; bottom: 0; font-size: 17px; }
+.collection-unknown { font-size: 32px; color: #aab6a4; }
+.collection-collected { border-color: #b5df8b; }
+.collection-rare.collection-collected { border-color: #ffd35b; background: #61532f; }
+.collection-new { box-shadow: inset 0 0 0 2px #ffe69b, 0 0 12px #ffd35b66; }
+.collection-new-badge { position: absolute; top: 3px; right: 4px; background: #ffe07c; color: #443315; border-radius: 6px; padding: 2px 5px; font-size: 10px; font-weight: 800; }
+.collection-new .garden-collection-symbol { animation: collection-pop .45s ease-out both; }
+@keyframes collection-pop { 0% { transform: scale(.8); } 65% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .collection-new .garden-collection-symbol { animation: none; } }
+
+/* Noninteractive top-center harvest feedback. */
+.harvest-banner { position: fixed; z-index: 1000; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 8px 16px; border: 2px solid #b5df8b; border-radius: 14px; background: #294a30; color: #fff; box-shadow: 0 4px 14px #0005; pointer-events: none; opacity: 1; visibility: visible; }
+.harvest-banner[hidden] { display: none; }
+.harvest-banner .item-icon { width: 42px; height: 42px; flex-shrink: 0; }
+.harvest-banner span { display: block; }
+.harvest-banner strong { display: block; font-size: 14px; }
+.harvest-discovery { border-color: #ffe69b; }
+.harvest-rare { background: #655023; border-color: #ffd35b; }
+ .harvest-banner.harvest-enter { animation: harvest-slide .24s ease-out; }
+@keyframes harvest-slide { from { transform: translate(-50%, -130%); } to { transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .harvest-banner.harvest-enter { animation: none; } }
+
+/* Unseen unique discoveries on the home menu. */
+.collection-home-button { position: relative; }
+.collection-home-badge { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border-radius: 999px; padding: 3px 8px; background: #ffe07c; color: #443315; font-size: 12px; font-weight: 900; line-height: 1.2; box-shadow: 0 2px 5px #0004; animation: collection-badge-pop .35s ease-out; }
+.collection-home-button { padding-inline: 42px; }
+@keyframes collection-badge-pop { from { transform: translateY(-50%) scale(.7); } to { transform: translateY(-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .collection-home-badge { animation: none; } }

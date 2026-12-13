@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCountryside } from './countryside.js';
 
 import {
     FARM_TILES,
@@ -32,7 +33,10 @@ export function createWorldRuntime(scene, options = {}) {
     const actorRoot = new THREE.Group();
     actorRoot.name = 'World Actors';
 
-    root.add(terrainRoot, actorRoot);
+    const countrysideRoot = new THREE.Group();
+    countrysideRoot.name = 'Countryside (visual only)';
+    createCountryside(countrysideRoot);
+    root.add(countrysideRoot, terrainRoot, actorRoot);
     scene.add(root);
 
     const state = createWorldState();

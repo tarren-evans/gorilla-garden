@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { getGardenMaterial } from './materials.js';
+
+const surfaceRoles = new Map([[0x92613a, 'wood'], [0xc5965d, 'wood'], [0xc7ac76, 'wood'], [0x98683d, 'wood'], [0xc79557, 'wood'], [0x805332, 'wood'], [0xb77b42, 'wood'], [0xe0ad69, 'wood'], [0xe9d4a7, 'wood'], [0x5f9850, 'paint'], [0x59caff, 'water'], [0x82c94f, 'grass'], [0xe8cf97, 'path'], [0x398a43, 'leaf'], [0xf3dc72, 'petal']]);
 
 import { createGarden } from './garden.js';
 import { createVegetableVisual } from './vegetable-visuals.js';
@@ -8,7 +11,6 @@ import { getFarmTile } from './registry.js';
 import { getConnectionBetween } from './connections.js';
 
 function createBuilder(root) {
-    const materials = new Map();
     const geometries = new Map();
 
     function box(w, h, d, color, x, y, z, parent = root) {
@@ -21,16 +23,10 @@ function createBuilder(root) {
             );
         }
 
-        if (!materials.has(color)) {
-            materials.set(
-                color,
-                new THREE.MeshLambertMaterial({ color })
-            );
-        }
 
         const mesh = new THREE.Mesh(
             geometries.get(key),
-            materials.get(color)
+            getGardenMaterial(color, surfaceRoles.get(color) ?? null)
         );
 
         mesh.position.set(x, y, z);
@@ -135,6 +131,37 @@ export function createVegetableFarm(parent) {
         box(0.85, 0.09, 0.18, 0xe9d4a7, x, 2.0, -6.72);
     }
 
+    // Front-mounted market sign, within the existing shed footprint.
+    const marketSign = box(3.8, .64, .12, 0x805332, 0, 2.78, -6.72);
+    marketSign.name = 'Vegetable Shop Sign';
+    if (typeof document !== 'undefined') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = '#805332';
+            ctx.fillRect(0, 0, 512, 96);
+            ctx.fillStyle = '#fff1c9';
+            ctx.font = 'bold 42px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('VEGETABLE SHOP', 256, 49, 388);
+            // Simple produce emblems, matching the market's crop colors.
+            ctx.fillStyle = '#d94b39';
+            ctx.beginPath(); ctx.arc(36, 52, 17, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#79b94c';
+            ctx.fillRect(33, 30, 6, 12);
+            for (const [x, y, r] of [[476, 52, 17], [466, 43, 11], [484, 43, 11]]) {
+                ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            const lettering = new THREE.Mesh(new THREE.PlaneGeometry(3.68, .58), new THREE.MeshBasicMaterial({ map: texture }));
+            lettering.position.set(0, 2.78, -6.659);
+            garden.group.add(lettering);
+        }
+    }
     solid('tool-shed', -2.35, 2.35, -10.55, -6.65);
 
     // Water station: same interaction location as the shared refill service.

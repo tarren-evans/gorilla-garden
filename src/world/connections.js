@@ -8,6 +8,7 @@ export const CONNECTION_SETTINGS = Object.freeze({
     pathwayWidth: 4,
     fenceInset: 1,
     groundHeight: 0.1,
+    terrainClearance: 0.02,
     playerRadius: 0.45
 });
 

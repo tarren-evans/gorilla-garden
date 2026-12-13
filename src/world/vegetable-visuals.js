@@ -1,13 +1,14 @@
 import * as THREE from 'three';
+import { getGardenMaterial } from './materials.js';
+import { CROP_STAGES, getCropVisualState } from '../gameplay/crop-visual-state.js';
 
 // Shared unit geometry and palette; stage changes allocate no meshes.
 const geometry = new THREE.BoxGeometry(1, 1, 1);
-const palette = new Map();
+const leafColors = new Set([0x9ed45a,0x579d38,0x73b947,0x8dc94c,0x367c38,0x559c3b,0x438536]);
 function material(color) {
-    if (!palette.has(color)) palette.set(color, new THREE.MeshLambertMaterial({ color }));
-    return palette.get(color);
+    return getGardenMaterial(color, color === 0x50321e ? 'wetSoil' : leafColors.has(color) ? 'leaf' : null);
 }
-const stages = ['empty', 'planted', 'sprout', 'growing', 'mature'];
+const stages = CROP_STAGES;
 
 export function createVegetableVisual(plot) {
     if (!['lettuce', 'tomato'].includes(plot.cropType)) throw new Error('Invalid vegetable crop');
@@ -64,11 +65,11 @@ export function createVegetableVisual(plot) {
     }
     let current = null;
     function setStage(stage) {
-        const index = stages.indexOf(stage);
-        if (index < 0) throw new Error(`Invalid vegetable stage: ${stage}`);
+        const appearance = getCropVisualState(stage);
+        const index = appearance.index;
         if (current === stage) return;
         layers.forEach((layer, i) => { layer.visible = i === index; });
-        wetSoil.visible = ['sprout','growing','mature'].includes(stage);
+        wetSoil.visible = appearance.watered;
         current = stage;
     }
     setStage('empty');

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { getGardenMaterial } from './materials.js';
+
+const surfaceRoles = new Map([[0xb77b42, 'wood'], [0xd9a35e, 'wood'], [0xc58b48, 'wood'], [0xf1c784, 'wood'], [0xc18c55, 'wood'], [0x946038, 'bark'], [0x459b42, 'canopy'], [0x68bd48, 'canopy'], [0x82d259, 'canopy'], [0x42a8dc, 'enamel'], [0x246e9e, 'enamel'], [0x79cbe9, 'enamel'], [0x348f40, 'leaf'], [0xffd84c, 'petal'], [0xff87b5, 'petal'], [0xfaf5e4, 'petal'], [0xffa52b, 'pollen']]);
 
 export function createGardenProps(garden) {
     const positions = garden.config.stations;
@@ -8,18 +11,10 @@ export function createGardenProps(garden) {
     root.name = 'Garden Props';
     garden.group.add(root);
 
-    const materials = new Map();
     const geometries = new Map();
 
     function material(color) {
-        if (!materials.has(color)) {
-            materials.set(
-                color,
-                new THREE.MeshLambertMaterial({ color })
-            );
-        }
-
-        return materials.get(color);
+        return getGardenMaterial(color, surfaceRoles.get(color) ?? null);
     }
 
     function box(w, h, d, color, x, y, z, parent) {

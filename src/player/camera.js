@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFirstPersonLimbs } from './first-person-limbs.js';
 import {
     LOOK_SETTINGS,
     calculateLookDelta
@@ -16,6 +17,9 @@ export function createCameraSystem({
     const firstPerson = new THREE.PerspectiveCamera(
         LOOK_SETTINGS.fieldOfView, 1, 0.08, 150
     );
+
+    const limbs = createFirstPersonLimbs(player, avatar);
+    firstPerson.layers.enable(1);
 
     function enforceFirstPersonProjection() {
         if (
@@ -97,6 +101,7 @@ export function createCameraSystem({
     }
 
     function update(delta = 0) {
+        limbs.update(mode === 'first-person', yaw);
         if (mode === 'overhead') {
             if (followPlayer) {
                 const dt = Number.isFinite(delta)

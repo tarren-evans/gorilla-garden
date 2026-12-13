@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGardenMaterial } from './materials.js';
 import { LEVEL_ONE } from '../data/levels.js';
 
 export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
@@ -12,24 +13,12 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     scene.add(garden);
 
     const materials = {
-        grass: new THREE.MeshLambertMaterial({
-            color: 0x82c94f
-        }),
-        base: new THREE.MeshLambertMaterial({
-            color: 0x568b36
-        }),
-        soil: new THREE.MeshLambertMaterial({
-            color: 0x80502e
-        }),
-        wood: new THREE.MeshLambertMaterial({
-            color: 0xb77b42
-        }),
-        woodLight: new THREE.MeshLambertMaterial({
-            color: 0xe0ad69
-        }),
-        path: new THREE.MeshLambertMaterial({
-            color: 0xe8cf97
-        })
+        grass: getGardenMaterial(0x82c94f, 'grass'),
+        base: getGardenMaterial(0x568b36),
+        soil: getGardenMaterial(0x80502e, 'soil'),
+        wood: getGardenMaterial(0xb77b42, 'wood'),
+        woodLight: getGardenMaterial(0xe0ad69, 'wood'),
+        path: getGardenMaterial(0xe8cf97, 'path')
     };
 
     const geometryCache = new Map();

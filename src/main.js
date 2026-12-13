@@ -1,3 +1,7 @@
+import { createHarvestBanners } from './ui/harvest-banners.js';
+import { createLiveCollections, createDiscoveryTracker } from './data/collections.js';
+import { itemIconMarkup } from './ui/item-icons.js';
+import { createCountrysideSky } from './world/countryside-sky.js';
 import * as THREE from 'three';
 import { createWorldRuntime } from './world/runtime.js';
 import { createKeyboardInput } from './input/keyboard.js';
@@ -19,6 +23,7 @@ import {
     getOfflineSeconds
 } from './data/adventure-save.js';
 import { createPreferences } from './data/preferences.js';
+import { resolveDeveloperMode, createMemoryStorage } from './data/developer-mode.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -28,7 +33,9 @@ if (!app) {
 }
 
 function initialize() {
-    const preferences = createPreferences();
+    const developerMode = resolveDeveloperMode(location, import.meta.env.DEV);
+    const developerStorage = developerMode ? createMemoryStorage() : undefined;
+    const preferences = createPreferences(developerStorage);
 
     const renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -44,6 +51,7 @@ function initialize() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
+    const sky = createCountrysideSky(scene);
 
     const camera = new THREE.OrthographicCamera(
         -15, 15, 15, -15, 0.1, 150
@@ -90,6 +98,7 @@ function initialize() {
     const plotIds = garden.plots.map(plot => plot.id);
 
     const adventureStore = createAdventureStore({
+        storage: developerStorage,
         testExpansion,
 
         validate(data) {
@@ -190,7 +199,7 @@ function initialize() {
 
         <header class="game-header">
             <div class="game-brand">GORILLA GARDEN</div>
-            <div class="level-badge">LEVEL ${level.id} | Coins: ${level.startingCoins}</div>
+            <div class="level-badge">LEVEL ${level.id} <span class="credit-balance">${itemIconMarkup('credits')}<span class="credit-count">${level.startingCoins}</span></span></div>
         </header>
 
         <section class="mission-card">
@@ -204,7 +213,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.2 // GROWING ADVENTURE
+            v0.0.3 // GARDEN BLOOM
         </div>
 
         <button
@@ -314,18 +323,25 @@ function initialize() {
         }
     }, { passive: false });
 
+    const harvestBanners = createHarvestBanners(app);
+    let discoveryTracker;
     const farming = createFarmingSystem({
         app,
         world,
         isPlaying: () => navigation?.isPlaying() === true,
 
         testVegetables: testExpansion,
+        developer: developerMode,
         savedFarming: savedAdventure?.farming ?? null,
 
         offlineSeconds: savedAdventure
             ? getOfflineSeconds(savedAdventure.savedAt)
             : 0,
 
+        onHarvest(event) { harvestBanners.push(event); },
+        onDiscovery(discovery) {
+            discoveryTracker?.record(discovery);
+        },
         onProgressChange() {
             saveAdventure();
         },
@@ -349,6 +365,12 @@ function initialize() {
         }
     });
 
+    discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave());
+    const collections = createLiveCollections({
+        readFarming: () => farming.state.exportSave(),
+        readUnlockedFarms: () => world.getLoadedFarmIds()
+    });
+
     function saveAdventure(ownership = world.getLoadedFarmIds()) {
         if (testExpansion) return false;
         if (!adventureStarted || resettingAdventure) {
@@ -357,6 +379,7 @@ function initialize() {
 
         const success = adventureStore.save({
             farming: farming.state.exportSave(),
+            collections: discoveryTracker.exportSave(),
 
             player: {
                 x: props.player.position.x,
@@ -413,6 +436,9 @@ function initialize() {
         previousFrame = null;
     }
 
+    const devOptions = { credits: false, seeds: false, water: false, growth: false };
+    let devFps = null;
+    let devSampleTime = 0, devSampleFrames = 0, devSampleSeconds = 0;
     function frame(timestamp) {
         frameRequest = null;
 
@@ -447,9 +473,20 @@ function initialize() {
         }
 
         world.update(delta);
+        sky.update(delta);
         playerAnimation.update(delta);
         cameraSystem.update(delta);
         overheadControls.update();
+        if (developerMode) {
+            farming.state.developerTick({ ...devOptions, vegetables: world.getLoadedFarmIds().includes(2) });
+            if (devFps && delta > 0) {
+                devSampleFrames++; devSampleSeconds += delta;
+                if (performance.now() - devSampleTime >= 500) {
+                    devFps.textContent = `${Math.round(devSampleFrames / devSampleSeconds)} FPS | ${renderer.info.render.calls} calls | ${renderer.info.render.triangles} tris`;
+                    devSampleTime = performance.now(); devSampleFrames = 0; devSampleSeconds = 0;
+                }
+            }
+        }
         farming.update(delta);
 
         if (
@@ -527,6 +564,7 @@ function initialize() {
         if (contextLost) return;
 
         if (navigation?.isPlaying()) {
+            sky.follow(cameraSystem.getCamera());
             renderer.render(scene, cameraSystem.getCamera());
             return;
         }
@@ -537,6 +575,7 @@ function initialize() {
 
         try {
             props.avatar.visible = true;
+            sky.follow(presentationCamera);
             renderer.render(scene, presentationCamera);
         } finally {
             props.avatar.visible = previousVisibility;
@@ -638,6 +677,13 @@ function initialize() {
         world,
         preferences,
         hasSavedAdventure: savedAdventure !== null,
+        getCollections: () => {
+            const unseen = new Set(discoveryTracker.getUnseen());
+            return collections.getEntries().map(entry => ({ ...entry, isNew: unseen.has(entry.key) }));
+        },
+        onCollectionViewed() {
+            if (discoveryTracker.acknowledge()) saveAdventure();
+        },
 
         onEnterGame() {
             adventureStarted = true;
@@ -651,6 +697,7 @@ function initialize() {
         },
 
         onLeaveGame() {
+            harvestBanners.clear();
             farming.closeShop();
             pauseFrames();
             saveAdventure();
@@ -676,6 +723,59 @@ function initialize() {
         }
     });
 
+    if (developerMode) {
+        const badge = document.createElement('div');
+        badge.textContent = 'DEV SANDBOX - no persistent progress';
+        badge.setAttribute('role', 'status');
+        Object.assign(badge.style, {
+            position: 'fixed', top: '0', left: '50%', transform: 'translateX(-50%)',
+            zIndex: '9999', background: '#78350f', color: '#fff',
+            padding: '4px 10px', fontSize: '12px', pointerEvents: 'none'
+        });
+        document.body.append(badge);
+        const panel = document.createElement('details');
+        Object.assign(panel.style, {position:'fixed', top:'28px', right:'8px', zIndex:'10000', background:'#25351f', color:'white', padding:'8px', maxHeight:'70vh', overflow:'auto', fontSize:'14px'});
+        const summary = document.createElement('summary');
+        summary.textContent = 'DEV TOOLS'; panel.append(summary);
+        for (const [key,label] of Object.entries({credits:'Infinite credits',seeds:'Unlimited seeds',water:'Unlimited water',growth:'Instant watered growth'})) {
+            const row = document.createElement('label'); row.style.display = 'block';
+            const input = document.createElement('input'); input.type = 'checkbox';
+            input.addEventListener('change', () => { devOptions[key] = input.checked; });
+            row.append(input, label); panel.append(row);
+        }
+        const button = (label, action) => {
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+            b.style.display = 'block'; b.style.margin = '6px 0';
+            b.addEventListener('click', () => { if (navigation?.isPlaying()) action(); }); panel.append(b);
+        };
+        const select = document.createElement('select');
+        function refreshFarms() {
+            select.replaceChildren(...world.getLoadedFarmIds().map(id => new Option(`Farm ${id}`, String(id))));
+        }
+        button('Unlock all built farms', () => {
+            if (!world.getLoadedFarm(2)) world.commitExpansion(world.prepareExpansion(), false);
+            farming.refresh(); refreshFarms(); saveAdventure();
+        });
+        refreshFarms(); panel.append(select);
+        button('Travel to farm', () => {
+            const farm = world.getLoadedFarm(Number(select.value));
+            if (!farm) return;
+            const bounds = playerController.limits;
+            for (let radius = 0; radius <= 8; radius++) {
+                for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+                    const x = farm.tile.x + dx, z = farm.tile.z + dz;
+                    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ || world.navigation.isBlocked(x,z)) continue;
+                    farming.closeShop(); suspendMovement(); props.player.position.x = x; props.player.position.z = z;
+                    farming.refresh(); saveAdventure(); return;
+                }
+            }
+        });
+        const fpsLabel = document.createElement('label'); const fpsToggle = document.createElement('input'); fpsToggle.type = 'checkbox';
+        const fps = document.createElement('span'); fpsToggle.addEventListener('change', () => { devFps = fpsToggle.checked ? fps : null; devSampleFrames = 0; devSampleSeconds = 0; devSampleTime = performance.now(); fps.textContent = ''; });
+        fpsLabel.append(fpsToggle, 'FPS ', fps); panel.append(fpsLabel);
+        button('Reset sandbox', () => location.reload());
+        document.body.append(panel);
+    }
     if (savedAdventure) {
         saveAdventure();
     }

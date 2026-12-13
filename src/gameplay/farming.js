@@ -1,11 +1,16 @@
+import { getFirstDiscovery, getLegacyCollectionCounts } from '../data/collections.js';
+import { itemIconMarkup, getItemIcon } from '../ui/item-icons.js';
 import * as THREE from 'three';
+import { getGardenMaterial } from '../world/materials.js';
+import { validCropProgress, normalizeOfflineSeconds } from './crop-persistence.js';
+import { getCropVisualState } from './crop-visual-state.js';
+import { plantCrop, waterCrop, advanceCrop, harvestCrop, interactWithCrop } from './crop-engine.js';
 import { createFarmingEffects } from './effects.js';
-import { getCropDefinition, getCropSeedCost, getCropSaleValue } from '../data/crops.js';
+import { getCropDefinition, getCropSeedCost, getCropSaleValue, getFarmCrops } from '../data/crops.js';
 import { createVegetableServices } from '../ui/vegetable-shop.js';
 import {
     ECONOMY_SETTINGS,
     getSeedOffer,
-    getCarrotSaleValue,
     getProduceSaleValue
 } from './economy.js';
 import { evaluateExpansion } from '../data/progression.js';
@@ -16,9 +21,9 @@ export const FARMING_SETTINGS = Object.freeze({
     seedRefill: 5,
     seedCapacity: 99,
     waterCapacity: 5,
-    growthSeconds: 20,
-    goldenGrowthSeconds: 60,
-    goldenChance: 0.05,
+    growthSeconds: getCropDefinition('carrot').growthSeconds,
+    goldenGrowthSeconds: getCropDefinition('goldenCarrot').growthSeconds,
+    goldenChance: getCropDefinition('carrot').rareChance,
     plotRange: 2.65,
     stationRange: 2.25
 });
@@ -43,7 +48,7 @@ export const VEGETABLE_PLOTS = Object.freeze(Object.fromEntries(Array.from({leng
 export function validateVegetableSave(data, unlocked = true) {
     if (data === undefined) return true;
     if (!data || !data.inventory || !Array.isArray(data.plots) || data.plots.length !== 6) return false;
-    for (const crop of ['lettuce','tomato']) {
+    for (const crop of getFarmCrops(2).map(c => c.id)) {
         const v=data.inventory[crop];
         if (!v || !['seeds','produce','harvested','sold'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0) || v.seeds>FARMING_SETTINGS.seedCapacity || v.produce+v.sold!==v.harvested) return false;
         if (!unlocked && Object.values(v).some(n=>n!==0)) return false;
@@ -53,11 +58,7 @@ export function validateVegetableSave(data, unlocked = true) {
         if(!p || !Object.hasOwn(VEGETABLE_PLOTS,p.id) || seen.has(p.id) || p.crop!==VEGETABLE_PLOTS[p.id] || !Number.isFinite(p.elapsed) || p.elapsed<0) return false;
         seen.add(p.id); const d=getCropDefinition(p.crop).growthSeconds;
         if(!unlocked && p.stage!=='empty') return false;
-        if(['empty','planted'].includes(p.stage)){if(p.elapsed!==0)return false;}
-        else if(p.stage==='sprout'){if(p.elapsed>=d/2)return false;}
-        else if(p.stage==='growing'){if(p.elapsed<d/2||p.elapsed>=d)return false;}
-        else if(p.stage==='mature'){if(p.elapsed!==d)return false;}
-        else return false;
+        if (!validCropProgress(p, d)) return false;
     }
     return true;
 }
@@ -142,29 +143,7 @@ export function validateFarmingSave(
 
         const duration = getCropGrowthSeconds(plot.rarity);
 
-        switch (plot.stage) {
-            case 'planted':
-                if (plot.elapsed !== 0) return false;
-                break;
-
-            case 'sprout':
-                if (plot.elapsed >= duration / 2) return false;
-                break;
-
-            case 'growing':
-                if (
-                    plot.elapsed < duration / 2 ||
-                    plot.elapsed >= duration
-                ) return false;
-                break;
-
-            case 'mature':
-                if (plot.elapsed !== duration) return false;
-                break;
-
-            default:
-                return false;
-        }
+        if (!validCropProgress(plot, duration)) return false;
     }
 
     return seen.size === expectedIds.size;
@@ -174,7 +153,8 @@ export function createFarmingState(
     plotIds,
     missionTarget = 3,
     random = Math.random,
-    vegetablePlots = {}
+    vegetablePlots = {},
+    developer = false
 ) {
     const plots = new Map();
 
@@ -205,7 +185,7 @@ export function createFarmingState(
     // Optional vegetable plots are isolated from legacy carrot counters.
     const vegetables = Object.create(null);
     const vegetableBeds = new Map();
-    for (const crop of ['lettuce', 'tomato']) {
+    for (const crop of getFarmCrops(2).map(c => c.id)) {
         vegetables[crop] = { seeds: 0, produce: 0, harvested: 0, sold: 0 };
     }
     for (const [id, crop] of Object.entries(vegetablePlots)) {
@@ -220,36 +200,60 @@ export function createFarmingState(
             plots: [...vegetableBeds].map(([id, v]) => ({ id, ...v }))
         };
     }
+    // Shared transaction guards; legacy save counters remain adapters.
+    function purchaseSeeds(crop, quantity, held, apply) {
+        const cost = getCropSeedCost(crop, quantity);
+        if (!cost || coins < cost || held + quantity > FARMING_SETTINGS.seedCapacity || !Number.isSafeInteger(totalSpent + cost)) return false;
+        apply(); coins -= cost; totalSpent += cost;
+        return true;
+    }
+    function creditSale(value, apply) {
+        if (!Number.isSafeInteger(value) || value <= 0 || !Number.isSafeInteger(coins + value) || !Number.isSafeInteger(totalEarned + value)) return 0;
+        apply(); coins += value; totalEarned += value;
+        return value;
+    }
     function buyVegetableSeeds(crop, quantity = 1) {
         const v = vegetables[crop];
-        const cost = getCropSeedCost(crop, quantity);
-        if (!v || !cost || coins < cost || v.seeds + quantity > FARMING_SETTINGS.seedCapacity || !Number.isSafeInteger(totalSpent + cost)) return false;
-        coins -= cost; totalSpent += cost; v.seeds += quantity;
-        return true;
+        return !!v && purchaseSeeds(crop, quantity, v.seeds, () => { v.seeds += quantity; });
     }
     function sellVegetables(crop, quantity = 1) {
         const v = vegetables[crop];
         const value = getCropSaleValue(crop, quantity);
-        if (!v || !value || quantity > v.produce || !Number.isSafeInteger(coins + value) || !Number.isSafeInteger(totalEarned + value) || !Number.isSafeInteger(v.sold + quantity)) return 0;
-        v.produce -= quantity; v.sold += quantity; coins += value; totalEarned += value;
-        return value;
+        if (!v || !value || quantity > v.produce || !Number.isSafeInteger(v.sold + quantity)) return 0;
+        return creditSale(value, () => { v.produce -= quantity; v.sold += quantity; });
     }
     function plantVegetable(id) {
         const bed = vegetableBeds.get(id);
-        if (!bed || bed.stage !== 'empty' || vegetables[bed.crop].seeds < 1) return false;
-        vegetables[bed.crop].seeds--; bed.stage = 'planted'; return true;
+        if (!plantCrop(bed, bed ? vegetables[bed.crop].seeds : 0)) return false;
+        vegetables[bed.crop].seeds--;
+        return true;
     }
     function waterVegetable(id) {
-        const bed = vegetableBeds.get(id);
-        if (!bed || bed.stage !== 'planted' || water < 1) return false;
-        water--; bed.stage = 'sprout'; return true;
+        if (!waterCrop(vegetableBeds.get(id), water)) return false;
+        water--;
+        return true;
     }
     function harvestVegetable(id) {
-        const bed = vegetableBeds.get(id);
-        if (!bed || bed.stage !== 'mature') return false;
-        const v = vegetables[bed.crop];
-        if (!Number.isSafeInteger(v.harvested + 1)) return false;
-        v.harvested++; v.produce++; bed.stage = 'empty'; bed.elapsed = 0;
+        return harvestCrop(vegetableBeds.get(id), bed => {
+            const v = vegetables[bed.crop];
+            if (!Number.isSafeInteger(v.harvested + 1)) return false;
+            v.harvested++; v.produce++;
+            return true;
+        });
+    }
+
+    function developerTick(options) {
+        if (!developer) return false;
+        if (options.credits && coins < 100000) {
+            totalEarned += 100000 - coins;
+            coins = 100000;
+        }
+        if (options.seeds) {
+            seeds = FARMING_SETTINGS.seedCapacity;
+            if (options.vegetables) for (const v of Object.values(vegetables)) v.seeds = FARMING_SETTINGS.seedCapacity;
+        }
+        if (options.water) refillWater();
+        if (options.growth) update(86400);
         return true;
     }
 
@@ -325,10 +329,10 @@ export function createFarmingState(
         }
 
         if (vegetableBeds.size) {
-            for (const crop of ['lettuce','tomato']) Object.assign(vegetables[crop], data.vegetables?.inventory[crop] ?? {seeds:0,produce:0,harvested:0,sold:0});
+            for (const crop of getFarmCrops(2).map(c => c.id)) Object.assign(vegetables[crop], data.vegetables?.inventory[crop] ?? {seeds:0,produce:0,harvested:0,sold:0});
             for (const [id,bed] of vegetableBeds) Object.assign(bed,data.vegetables?.plots.find(p=>p.id===id) ?? {stage:'empty',elapsed:0});
         }
-        update(offlineSeconds);
+        update(normalizeOfflineSeconds(offlineSeconds));
 
         return true;
     }
@@ -345,25 +349,8 @@ export function createFarmingState(
     }
 
     function buySeeds(quantity) {
-        const offer = getSeedOffer(quantity);
-
-        if (
-            !offer ||
-            coins < offer.cost ||
-            seeds + offer.quantity > FARMING_SETTINGS.seedCapacity
-        ) {
-            return false;
-        }
-
-        if (!Number.isSafeInteger(totalSpent + offer.cost)) {
-            return false;
-        }
-
-        coins -= offer.cost;
-        totalSpent += offer.cost;
-        seeds += offer.quantity;
-
-        return true;
+        if (!getSeedOffer(quantity)) return false;
+        return purchaseSeeds('carrot', quantity, seeds, () => { seeds += quantity; });
     }
 
     function spendExpansion(cost) {
@@ -372,56 +359,19 @@ export function createFarmingState(
     }
 
     function sellCarrots(quantity) {
-        const value = getCarrotSaleValue(quantity);
-
-        if (
-            value <= 0 ||
-            quantity > carrots ||
-            !Number.isSafeInteger(coins + value) ||
-            !Number.isSafeInteger(totalEarned + value) ||
-            !Number.isSafeInteger(sold + quantity)
-        ) {
-            return 0;
-        }
-
-        carrots -= quantity;
-        sold += quantity;
-        coins += value;
-        totalEarned += value;
-
-        return value;
+        if (!getCropSaleValue('carrot', quantity)) return 0;
+        return sellProduce(quantity, 0);
     }
 
     function sellProduce(regularQuantity, goldenQuantity) {
-        const value = getProduceSaleValue(
-            regularQuantity,
-            goldenQuantity
-        );
-
-        if (
-            value <= 0 ||
-            regularQuantity > carrots ||
-            goldenQuantity > goldenCarrots ||
-            !Number.isSafeInteger(coins + value) ||
-            !Number.isSafeInteger(totalEarned + value) ||
-            !Number.isSafeInteger(
-                sold + regularQuantity + goldenQuantity
-            ) ||
-            !Number.isSafeInteger(goldenSold + goldenQuantity)
-        ) {
-            return 0;
-        }
-
-        carrots -= regularQuantity;
-        goldenCarrots -= goldenQuantity;
-
-        sold += regularQuantity + goldenQuantity;
-        goldenSold += goldenQuantity;
-
-        coins += value;
-        totalEarned += value;
-
-        return value;
+        if (![regularQuantity, goldenQuantity].every(q => Number.isSafeInteger(q) && q >= 0)) return 0;
+        const regularValue = regularQuantity ? getCropSaleValue('carrot', regularQuantity) : 0;
+        const goldenValue = goldenQuantity ? getCropSaleValue('goldenCarrot', goldenQuantity) : 0;
+        if ((regularQuantity && !regularValue) || (goldenQuantity && !goldenValue) || regularQuantity > carrots || goldenQuantity > goldenCarrots || !Number.isSafeInteger(sold + regularQuantity + goldenQuantity) || !Number.isSafeInteger(goldenSold + goldenQuantity)) return 0;
+        return creditSale(regularValue + goldenValue, () => {
+            carrots -= regularQuantity; goldenCarrots -= goldenQuantity;
+            sold += regularQuantity + goldenQuantity; goldenSold += goldenQuantity;
+        });
     }
 
     function sellGoldenCarrots(quantity) {
@@ -439,91 +389,34 @@ export function createFarmingState(
     }
 
     function plant(id) {
-        const plot = plots.get(id);
-
-        if (!plot || plot.stage !== 'empty' || seeds < 1) {
-            return false;
-        }
-
-        const rarity = rollCarrotRarity(random);
-
+        if (!plantCrop(plots.get(id), seeds, plot => { plot.rarity = rollCarrotRarity(random); })) return false;
         seeds--;
-        plot.rarity = rarity;
-        plot.stage = 'planted';
-        plot.elapsed = 0;
-
         return true;
     }
 
     function waterPlot(id) {
-        const plot = plots.get(id);
-
-        if (!plot || plot.stage !== 'planted' || water < 1) {
-            return false;
-        }
-
+        if (!waterCrop(plots.get(id), water)) return false;
         water--;
-        plot.stage = 'sprout';
-        plot.elapsed = 0;
-
         return true;
     }
 
     function update(delta) {
         if (!Number.isFinite(delta) || delta <= 0) return;
-
-        for (const bed of vegetableBeds.values()) {
-            if (!['sprout', 'growing'].includes(bed.stage)) continue;
-            const duration = getCropDefinition(bed.crop).growthSeconds;
-            bed.elapsed = Math.min(duration, bed.elapsed + delta);
-            bed.stage = bed.elapsed >= duration ? 'mature' : bed.elapsed >= duration / 2 ? 'growing' : 'sprout';
-        }
-        for (const plot of plots.values()) {
-            if (
-                plot.stage !== 'sprout' &&
-                plot.stage !== 'growing'
-            ) {
-                continue;
-            }
-
-            const duration = getCropGrowthSeconds(plot.rarity);
-
-            plot.elapsed = Math.min(
-                duration,
-                plot.elapsed + delta
-            );
-
-            if (plot.elapsed >= duration) {
-                plot.stage = 'mature';
-            } else if (
-                plot.elapsed >= duration / 2
-            ) {
-                plot.stage = 'growing';
-            }
-        }
+        for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
+        for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
     }
 
     function harvest(id) {
-        const plot = plots.get(id);
-
-        if (!plot || plot.stage !== 'mature') {
-            return false;
-        }
-
-        if (plot.rarity === 'golden') {
-            goldenCarrots++;
-            goldenHarvested++;
-        } else {
-            carrots++;
-        }
-
-        plot.stage = 'empty';
-        plot.elapsed = 0;
-        plot.rarity = null;
-
-        harvested++;
-
-        return true;
+        return harvestCrop(plots.get(id), plot => {
+            if (plot.rarity === 'golden') {
+                goldenCarrots++;
+                goldenHarvested++;
+            } else {
+                carrots++;
+            }
+            harvested++;
+            return true;
+        }, plot => { plot.rarity = null; });
     }
 
     function depositCarrots() {
@@ -552,6 +445,7 @@ export function createFarmingState(
         update,
         harvest,
         depositCarrots,
+        developerTick,
         vegetableSnapshot,
         buyVegetableSeeds,
         sellVegetables,
@@ -593,10 +487,13 @@ export function createFarmingSystem({
     isPlaying,
     onShopChange = () => {},
     onProgressChange = () => {},
+    onDiscovery = () => {},
+    onHarvest = () => {},
     onExpansionPurchase = () => false,
     savedFarming = null,
     offlineSeconds = 0,
-    testVegetables = false
+    testVegetables = false,
+    developer = false
 }) {
     const farm = world.firstFarm;
     const plots = farm.garden.plots;
@@ -609,7 +506,8 @@ export function createFarmingSystem({
         plots.map(plot => plot.id),
         farm.level.mission.target,
         Math.random,
-        VEGETABLE_PLOTS
+        VEGETABLE_PLOTS,
+        developer
     );
 
 
@@ -654,13 +552,9 @@ export function createFarmingSystem({
         })), ...vegetableServices.stations);
     }
     attachVegetableFarm();
-    const soilMaterial = new THREE.MeshLambertMaterial({
-        color: 0x50321e
-    });
+    const soilMaterial = getGardenMaterial(0x50321e, 'wetSoil');
 
-    const leafMaterial = new THREE.MeshLambertMaterial({
-        color: 0x43a83e
-    });
+    const leafMaterial = getGardenMaterial(0x43a83e, 'leaf');
 
     const carrotMaterial = new THREE.MeshLambertMaterial({
         color: 0xf28a26
@@ -764,12 +658,14 @@ export function createFarmingSystem({
     const hud = document.createElement('section');
     hud.className = 'farming-hud';
 
+    const inventoryItems = [
+        ['farm-seeds', 'carrotSeed'], ['farm-water', 'water'],
+        ['farm-carrots', 'carrot'], ['farm-golden-carrots', 'goldenCarrot'],
+        ...getFarmCrops(2).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
+    ];
     hud.innerHTML = `
         <div class="farming-inventory">
-            <span id="farm-seeds"></span>
-            <span id="farm-water"></span>
-            <span id="farm-carrots"></span>
-            <span id="farm-golden-carrots"></span>
+            ${inventoryItems.map(([id, icon], index) => `<div class="inventory-item" id="${id}"${index >= 4 ? ' hidden' : ''} title="${getItemIcon(icon)?.label ?? icon}">${itemIconMarkup(icon)}<span class="inventory-count"></span></div>`).join('')}
         </div>
         <div class="farming-interaction">
             <div id="farm-feedback" role="status"></div>
@@ -782,10 +678,14 @@ export function createFarmingSystem({
 
     app.appendChild(hud);
 
-    const seedCounter = hud.querySelector('#farm-seeds');
-    const waterCounter = hud.querySelector('#farm-water');
-    const carrotCounter = hud.querySelector('#farm-carrots');
-    const goldenCounter = hud.querySelector('#farm-golden-carrots');
+    const inventorySlots = new Map(inventoryItems.map(([id, icon]) => [id, { element: hud.querySelector(`#${id}`), label: getItemIcon(icon)?.label ?? icon }]));
+    function updateInventoryItem(id, value, visible = true) {
+        const { element, label } = inventorySlots.get(id);
+        if (element.hidden === visible) element.hidden = !visible;
+        setText(element.querySelector('.inventory-count'), String(value));
+        const description = `${label}: ${value}`;
+        if (element.getAttribute('aria-label') !== description) element.setAttribute('aria-label', description);
+    }
     const feedback = hud.querySelector('#farm-feedback');
     const prompt = hud.querySelector('#farm-prompt');
     const button = hud.querySelector('#farm-action');
@@ -793,6 +693,7 @@ export function createFarmingSystem({
     const missionProgress = app.querySelector('.mission-progress');
     const missionDescription = app.querySelector('.mission-description');
     const coinBadge = app.querySelector('.level-badge');
+    const creditCount = coinBadge.querySelector('.credit-count');
 
     function expansionStatus() {
         const inventory = state.snapshot();
@@ -968,29 +869,17 @@ export function createFarmingSystem({
     function refresh() {
         const inventory = state.snapshot();
 
-        setText(seedCounter, `Seeds: ${inventory.seeds}`);
-
-        setText(
-            waterCounter,
-            `Water: ${inventory.water}/${FARMING_SETTINGS.waterCapacity}`
-        );
-
-        setText(
-            carrotCounter,
-            `Carrots: ${inventory.carrots}`
-        );
-
-        setText(
-            goldenCounter,
-            `Golden: ${inventory.goldenCarrots}`
-        );
+        updateInventoryItem('farm-seeds', inventory.seeds);
+        updateInventoryItem('farm-water', `${inventory.water}/${FARMING_SETTINGS.waterCapacity}`);
+        updateInventoryItem('farm-carrots', inventory.carrots);
+        updateInventoryItem('farm-golden-carrots', inventory.goldenCarrots);
 
         const expansion = expansionStatus();
 
-        setText(
-            coinBadge,
-            `LEVEL ${farm.id} | Coins: ${inventory.coins}`
-        );
+        setText(creditCount, String(inventory.coins));
+        coinBadge.setAttribute('aria-label', `Level ${farm.id}, ${inventory.coins} CamCamCredits`);
+        const levelLabel = `LEVEL ${farm.id} `;
+        if (coinBadge.firstChild.textContent !== levelLabel) coinBadge.firstChild.textContent = levelLabel;
 
         setText(
             missionDescription,
@@ -1022,7 +911,8 @@ export function createFarmingSystem({
 
             visual.stage = data.stage;
             visual.rarity = data.rarity;
-            visual.root.visible = data.stage !== 'empty';
+            const appearance = getCropVisualState(data.stage);
+            visual.root.visible = appearance.visible;
 
             const golden = data.rarity === 'golden';
 
@@ -1031,34 +921,24 @@ export function createFarmingSystem({
                 : carrotMaterial;
 
             visual.sparkles.visible = golden &&
-                ['sprout', 'growing', 'mature'].includes(data.stage);
+                appearance.watered;
 
-            visual.seed.visible = data.stage === 'planted';
+            visual.seed.visible = appearance.seed;
 
-            visual.wetSoil.visible = [
-                'sprout',
-                'growing',
-                'mature'
-            ].includes(data.stage);
-
-            visual.plant.visible = visual.wetSoil.visible;
-            visual.carrot.visible = data.stage === 'mature';
-
-            const scale = data.stage === 'sprout'
-                ? 0.35
-                : data.stage === 'growing'
-                    ? 0.7
-                    : 1;
-
-            visual.plant.scale.setScalar(scale);
+            visual.wetSoil.visible = appearance.watered;
+            visual.plant.visible = appearance.watered;
+            visual.carrot.visible = appearance.mature;
+            visual.plant.scale.setScalar(appearance.scale);
         }
 
         attachVegetableFarm();
         if (vegetableFarm) {
             const data = state.vegetableSnapshot();
             vegetableFarm.syncVegetableVisuals(data);
-            setText(seedCounter, `Carrot seeds: ${inventory.seeds} | Lettuce seeds: ${data.inventory.lettuce.seeds} | Tomato seeds: ${data.inventory.tomato.seeds}`);
-            setText(carrotCounter, `Carrots: ${inventory.carrots} | Lettuce: ${data.inventory.lettuce.produce} | Tomatoes: ${data.inventory.tomato.produce}`);
+            for (const crop of getFarmCrops(2)) {
+                updateInventoryItem(`farm-${crop.id}-seeds`, data.inventory[crop.id].seeds);
+                updateInventoryItem(`farm-${crop.id}-produce`, data.inventory[crop.id].produce);
+            }
             setText(missionProgress, `Vegetables: ${data.inventory.lettuce.harvested + data.inventory.tomato.harvested}/10 | Coins: ${inventory.coins}/100`);
         }
         const action = describe(currentTarget());
@@ -1082,23 +962,57 @@ export function createFarmingSystem({
             return false;
         }
 
+        if (target.type === 'plot' || target.type === 'vegetable-plot') {
+            const vegetable = target.type === 'vegetable-plot';
+            if (vegetable && !vegetableServices) return false;
+            const plot = vegetable
+                ? state.vegetableSnapshot().plots.find(p => p.id === target.id)
+                : state.getPlot(target.id);
+            if (!plot) return false;
+            const before = state.snapshot();
+            const crop = vegetable ? plot.crop : plot.rarity === 'golden' ? 'goldenCarrot' : 'carrot';
+            const beforeCounts = plot.stage === 'mature' ? getLegacyCollectionCounts(state.exportSave()) : null;
+            const action = interactWithCrop({ ...plot, id: target.id }, {
+                plant: vegetable ? state.plantVegetable : state.plant,
+                water: vegetable ? state.waterVegetable : state.waterPlot,
+                harvest: vegetable ? state.harvestVegetable : state.harvest
+            });
+            if (!action) return false;
+            const x = target.x - farm.tile.x, z = target.z - farm.tile.z;
+            const completed = !before.missionComplete && state.snapshot().missionComplete;
+            if (action === 'plant') effects.plant(x, z);
+            if (action === 'water') {
+                const origin = player.position.clone();
+                origin.x -= farm.tile.x;
+                origin.z -= farm.tile.z;
+                effects.water(origin, x, z);
+            }
+            if (action === 'harvest') {
+                effects.harvest(x, z, crop);
+                if (!vegetable && (crop === 'goldenCarrot' || completed)) effects.celebrate(x, z);
+            }
+            if (action === 'harvest') {
+                const discovery = beforeCounts ? getFirstDiscovery(`crop:${crop}`, beforeCounts, getLegacyCollectionCounts(state.exportSave())) : null;
+                if (discovery) {
+                    try { onDiscovery(discovery); } catch (error) { console.error('Discovery listener failed', error); }
+                }
+                try { onHarvest({ id: crop, discovery: Boolean(discovery), completed }); } catch (error) { console.error('Harvest listener failed', error); }
+                setText(feedback, '');
+                messageRemaining = 0;
+            } else if (vegetable) notify('Garden action complete!');
+            else if (action === 'plant') notify('Carrot planted!');
+            else if (action === 'water') notify(crop === 'goldenCarrot' ? 'A rare golden carrot! Ready in 60 seconds.' : 'Your carrot is growing!');
+            refresh();
+            onProgressChange();
+            return true;
+        }
         if (target.type.startsWith('vegetable-')) {
             if (!vegetableServices) return false;
-            let changed = false;
             if (target.type === 'vegetable-shop') return shopUI.open();
-            if (target.type === 'vegetable-water') changed = vegetableServices.transact('refill', null, player.position.x, player.position.z) > 0;
-            if (target.type === 'vegetable-plot') {
-                const bed = state.vegetableSnapshot().plots.find(p => p.id === target.id);
-                const x=target.x-farm.tile.x, z=target.z-farm.tile.z;
-                if (bed.stage === 'empty') { changed = state.plantVegetable(bed.id); if(changed) effects.plant(x,z); }
-                else if (bed.stage === 'planted') { changed = state.waterVegetable(bed.id); if(changed) { const origin=player.position.clone(); origin.x-=farm.tile.x; origin.z-=farm.tile.z; effects.water(origin,x,z); } }
-                else if (bed.stage === 'mature') { changed = state.harvestVegetable(bed.id); if(changed) effects.harvest(x,z,bed.crop); }
-            }
+            const changed = target.type === 'vegetable-water' && vegetableServices.transact('refill', null, player.position.x, player.position.z) > 0;
             if (changed) { notify('Garden action complete!'); refresh(); onProgressChange(); }
             return changed;
         }
-        const before = state.snapshot();
-
         switch (target.type) {
             case 'seeds':
                 notify(`Collected ${state.collectSeeds()} seeds!`);
@@ -1123,70 +1037,7 @@ export function createFarmingSystem({
                 shopUI.open();
                 break;
 
-            case 'plot': {
-                const plot = state.getPlot(target.id);
 
-                if (plot.stage === 'empty') {
-                    if (state.plant(target.id)) {
-                        effects.plant(
-                            target.x - farm.tile.x,
-                            target.z - farm.tile.z
-                        );
-
-                        notify('Carrot planted!');
-                    }
-                } else if (plot.stage === 'planted') {
-                    if (state.waterPlot(target.id)) {
-                        const origin = player.position.clone();
-
-                        origin.x -= farm.tile.x;
-                        origin.z -= farm.tile.z;
-
-                        effects.water(
-                            origin,
-                            target.x - farm.tile.x,
-                            target.z - farm.tile.z
-                        );
-
-                        notify(
-                            plot.rarity === 'golden'
-                                ? 'A rare golden carrot! Ready in 60 seconds.'
-                                : 'Your carrot is growing!'
-                        );
-                    }
-                } else if (plot.stage === 'mature') {
-                    if (state.harvest(target.id)) {
-                        effects.harvest(
-                            target.x - farm.tile.x,
-                            target.z - farm.tile.z,
-                            plot.rarity === 'golden' ? 'goldenCarrot' : 'carrot'
-                        );
-
-                        if (
-                            plot.rarity === 'golden' ||
-                            (
-                                !before.missionComplete &&
-                                state.snapshot().missionComplete
-                            )
-                        ) {
-                            effects.celebrate(
-                                target.x - farm.tile.x,
-                                target.z - farm.tile.z
-                            );
-                        }
-
-                        notify(
-                            plot.rarity === 'golden'
-                                ? 'Golden carrot harvested! Worth 100 coins!'
-                                : !before.missionComplete &&
-                                  state.snapshot().missionComplete
-                                    ? 'Great job! Mission complete!'
-                                    : 'Carrot harvested!'
-                        );
-                    }
-                }
-                break;
-            }
         }
 
         refresh();

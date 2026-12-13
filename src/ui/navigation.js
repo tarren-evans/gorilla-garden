@@ -1,3 +1,4 @@
+import { itemIconMarkup } from './item-icons.js';
 import { FARM_DEFINITIONS } from '../data/farms.js';
 import { LOOK_SETTINGS } from '../data/preferences.js';
 
@@ -72,17 +73,38 @@ function formatName(value) {
         .join(' ');
 }
 
+// Render only registered item art; future content stays a neutral locked tile.
+export function renderCollectionCard(item) {
+    const status = item.status === 'collected' ? 'collected' : item.status === 'available' ? 'available' : 'locked';
+    const fresh = status === 'collected' && item.isNew;
+    const name = (item.implemented ? item.name : formatName(item.id)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const art = itemIconMarkup(item.id) || '<span class="collection-unknown" aria-hidden="true">?</span>';
+    return `<div class="garden-collection-card collection-${status}${item.rare ? ' collection-rare' : ''}${fresh ? ' collection-new' : ''}">
+        ${fresh ? '<span class="collection-new-badge">NEW</span>' : ''}
+        <span class="garden-collection-symbol">${art}${status === 'locked' ? '<span class="collection-lock" aria-hidden="true">&#128274;</span>' : ''}</span>
+        <strong>${name}</strong>
+        <small>${status === 'collected' ? `Collected (${item.count})` : status === 'available' ? 'Undiscovered' : 'Locked'}</small>
+    </div>`;
+}
+
+export function collectionBadgeMarkup(entries) {
+    const count = new Set(entries.filter(item => item.status === 'collected' && item.isNew).map(item => item.key)).size;
+    return count ? `<span class="collection-home-badge" aria-label="${count} new discoveries">+${count}</span>` : '';
+}
+
 export function createGameNavigation({
     app,
     world,
     preferences,
     hasSavedAdventure = false,
+    getCollections,
+    onCollectionViewed = () => {},
     onEnterGame,
     onLeaveGame,
     onNewAdventure
 }) {
     const state = createNavigationState(hasSavedAdventure);
-    const catalog = getCollectionCatalog();
+
 
     const overlay = document.createElement('section');
     overlay.id = 'garden-menu';
@@ -156,12 +178,12 @@ export function createGameNavigation({
                 <div class="garden-home-actions">
                     ${button(state.getPlayLabel(), 'game', 'primary')}
                     ${button('My Farms', 'farms')}
-                    ${button('My Collection', 'collection')}
+                    ${button('My Collection' + collectionBadgeMarkup(getCollections()), 'collection', 'collection-home-button')}
                     ${button('Settings', 'settings')}
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.2 // GROWING ADVENTURE
+                        v0.0.3 // GARDEN BLOOM
                     </div>
                 </div>
             </div>
@@ -196,21 +218,9 @@ export function createGameNavigation({
     }
 
     function renderCollection() {
-        const cropCards = catalog.crops.map(item => `
-            <div class="garden-collection-card">
-                <span class="garden-collection-symbol">&#127793;</span>
-                <strong>${formatName(item)}</strong>
-                <small>Not discovered yet</small>
-            </div>
-        `).join('');
-
-        const animalCards = catalog.animals.map(item => `
-            <div class="garden-collection-card">
-                <span class="garden-collection-symbol">&#128062;</span>
-                <strong>${formatName(item)}</strong>
-                <small>Not discovered yet</small>
-            </div>
-        `).join('');
+        const entries = getCollections();
+        const cropCards = entries.filter(item => item.kind === 'crop').map(renderCollectionCard).join('');
+        const animalCards = entries.filter(item => item.kind === 'animal').map(renderCollectionCard).join('');
 
         return panel(
             'My Collection',
@@ -348,6 +358,7 @@ export function createGameNavigation({
 
             case SCREENS.COLLECTION:
                 overlay.innerHTML = renderCollection();
+                onCollectionViewed();
                 break;
 
             case SCREENS.SETTINGS:

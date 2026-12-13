@@ -1,0 +1,87 @@
+# Gorilla Garden architecture and continuity
+
+Baseline: v0.0.2 GROWING ADVENTURE, 424c46d1c45807ffadcb00940ef29107fbb98afc.
+
+## Current architecture
+- `src/main.js`: composition root, renderer, lifecycle, save orchestration and expansion transaction.
+- `src/data/crops.js`, `farms.js`, `levels.js`, `progression.js`: crop definitions, farm metadata, level and progression rules.
+- `src/gameplay/farming.js`: shared state and interaction facade; carrot and vegetable state paths still differ internally. `economy.js` supplies economy settings; `effects.js` supplies feedback.
+- `src/world/runtime.js`: loaded farm ownership, staged expansion and gate; `registry.js`, `connections.js`, `navigation.js` and `collisions.js`: spatial topology and movement. `garden.js` and `expansion.js`: farm geometry; `vegetable-visuals.js`: vegetable stages.
+- `src/ui/farm-shop.js`: shared market UI; `vegetable-shop.js`: vegetable service adapter; `navigation.js`: menu lifecycle.
+- `src/data/adventure-save.js`: versioned primary/recovery save, validation, offline cap; `preferences.js`: look sensitivity.
+- `scripts/generate-sw.mjs`: production cache generation; Pages workflow deploys main.
+
+## Development contract
+Use one inventory, currency, crop lifecycle and interaction framework for future crop farms. Move crop-specific rules into definitions, geometry and visual adapters. Existing carrot/vegetable branches are technical debt, not a pattern to duplicate. Animal systems may require a separate lifecycle. Preserve save compatibility and transaction conservation. Keep farm gate/path geometry and collision clearances explicit. No production save resets or publication during development without approval.
+
+## Next work
+Developer sandbox: local Vite development build only, explicit ?dev=1, memory-only adventure and preferences, visible badge. Reload discards sandbox. Existing ?expansion=1 remains an ephemeral vegetable playtest. Developer controls and regression acceptance follow separately. Farm 03 Berry Garden remains outstanding; vegetable shop sign, improved coin design, simpler child-friendly purchasing and shared crop-engine consolidation remain queued.
+
+## Verification
+Record exact commit, changed files, recovery location, test results and manual acceptance at each checkpoint. Run syntax checks, production build, save isolation and gameplay regression before release. Never treat build success as visual acceptance.
+
+
+## Batch 12 accepted architecture (2026-12-12)
+- Shared annual crop lifecycle and interaction dispatch: `src/gameplay/crop-engine.js`.
+- Registry-driven pricing and shared transaction guards; legacy carrot counters and vegetable inventory adapters remain for save compatibility.
+- Shared visual stage mapping: `src/gameplay/crop-visual-state.js`; existing crop-specific geometry and effects retained.
+- Shared persistence boundaries: `src/gameplay/crop-persistence.js`; offline growth capped at 24 hours, watered crops only.
+- Developer controls accepted; development-only memory storage remains isolated from normal Adventure.
+- Manual acceptance completed for Steps 12.1 through 12.5, including offline growth.
+- Next: Batch 13 shared grass, soil, leaf and wood materials; 14 countryside; 15 coin/shop/inventory; 16 Collections; 17 farm connections; 18 Berry Garden.
+- Perennial crops, fully generalized inventory and animal lifecycle are not yet implemented. No release or publication in Batch 12.
+
+## Batch 13.1-13.2 material foundation (pending visual acceptance)
+- `src/world/materials.js`: scene-lifetime shared Lambert palette and five cached procedural surface textures. Shared instances are read-only by convention; clone for mutable color. Do not dispose shared resources from individual farms.
+- `src/world/surface-pixels.js`: deterministic 128px neutral textures, no external assets. Garden surfaces and crop leaves/wet soil use explicit semantic roles; other props retain original flat colors through shared palette.
+
+
+## Batch 13 accepted architecture (2026-12-12)
+- Shared scene-lifetime material and texture cache: `src/world/materials.js`; shared materials are not to be mutated or disposed by callers. Mutable clones share texture maps.
+- Deterministic 128x128 RGBA procedural surfaces: grass, soil, wetSoil, leaf, wood, bark, canopy, water, paint, path, petal, pollen, enamel. Linear filtering and mipmaps; grass repeats eight times.
+- Both farms visually accepted on TARTAR through Step 13.3B, including paths, flowers and original watering station. No new errors reported.
+- Estimated texture payload for all 13 surfaces with mipmaps: 1.08 MiB, excluding driver overhead. Not a measured GPU allocation or mobile FPS result.
+- Mobile performance acceptance deferred until published PWA checkpoint. No commit or publication in Batch 13.
+- Next: Batch 14 countryside background, then 15 coin/shop/inventory, 16 Collections, 17 farm connections, 18 Berry Garden.
+
+## Batch 14.1–14.2 countryside
+- One visual-only countryside root, independent of farm terrain and actors.
+- Reserved 15-farm grid and every connection remain flat below existing geometry.
+- Deterministic rolling terrain outside the grid, one static vertex-colored mesh. No collision, progression, save, camera or crop changes.
+- Trees, distant scenery, atmosphere and visual tuning deferred.
+
+
+## Batch 14 accepted architecture (2026-12-12)
+- Shared countryside modules: layout, surface, vegetation, rural properties, water, sky; runtime integration. Decorative scenery is separate from playable collisions and progression.
+- Reserved 15 farms and 22 potential connections; deterministic terrain 40,448 triangles, 379 natural vegetation placements, four rural properties, two ponds, distant stream and near-farm river, 18 cloud clusters.
+- Step 14.8 optimizes cloud matrix translation and batches rural roofs; developer FPS toggle reports FPS, draw calls and rendered triangles.
+- TARTAR user-reported acceptance: first-person 121 FPS / 252 calls / 80,980 triangles; overhead 121 FPS / 545 calls / 83,680 triangles. These are observed desktop samples, not mobile targets or worst-case budgets.
+- Accepted production: 54 modules, JS 648.35 kB / gzip 171.49 kB; CSS unchanged. Preserve visual quality; investigate overhead draw calls as farms expand. Mobile performance remains deferred until PWA publication.
+- No gameplay, save, economy or progression changes in Batch 14; no commit or publication.
+- Next Batch 15: CamCamCredits coin, illustrated inventory, simplified shared shop, vegetable shop sign; then Collections, farm connections and Berry Garden.
+
+
+## Step 15.7 accepted visual economy checkpoint (2026-12-12)
+- Steps 15.1 through 15.6 manually accepted on TARTAR. Nine shared SVG icons including CamCamCredits; compact illustrated inventory; shared visual shop controls; vegetable shop sign; responsive CSS.
+- Preserve prices, save schema, progression and existing transaction guards. Mobile usability and performance remain pending publication testing.
+- Accepted build: 55 modules; JS gzip 173.28 kB; CSS gzip 4.47 kB; nine cached resources.
+- Next 15.8: first-person arm and leg visibility using existing animation; prevent camera clipping. 15.9: flush farm ground with countryside, preserve collisions and walkable surfaces. 15.10: final Batch 15 regression and recovery.
+- Batch 16 dynamic collections; Batch 17 standardized farm connections, gates and gravel clearance (no gravel under planters, fences or other objects; correct Farm01/02 overlaps); Batch 18 Berry Garden.
+
+
+## Step 15.10 accepted Batch 15 checkpoint (2026-12-12)
+- Steps 15.1 through 15.9 manually accepted on TARTAR; no further limb or terrain adjustments requested.
+- First-person limbs share original geometry, materials and animation; overhead appearance preserved. Farm terrain aligned within 0.02 units of walkable ground; 15 farm sites and 22 connections protected, 40448 terrain triangles and 379 vegetation placements preserved.
+- Accepted production: 56 modules, JS gzip 173.54 kB, CSS gzip 4.47 kB, nine cached resources. Mobile testing remains pending publication.
+- Next Batch 16: dynamic collections reflecting actual harvests and unlocked crops, rare variants and persistent progress. Preserve existing saves and developer isolation.
+- Batch 17: standardized farm connections, gates, walking clearances and gravel only where appropriate; correct Farm01/02 overlaps. Batch 18: Berry Garden.
+- No commit or publication at this checkpoint.
+
+
+## Step 16.6 accepted Batch 16 checkpoint (2026-12-12)
+- Registry-driven Collections, lifetime harvest counts, independent rare variants, persistent unseen discovery metadata and legacy save compatibility.
+- Illustrated cards, grayscale undiscovered items, NEW acknowledgement, top-center harvest banners and discovery chimes, home +N unique unseen badge manually accepted on TARTAR. Retain repeated harvest banners and simplified exit.
+- Seven Collections test groups plus 98 numbered crop tests and existing world, material, animation and developer regressions. Developer storage isolation preserved.
+- Accepted production: 58 modules, JS gzip 175.78 kB, CSS gzip 5.06 kB, nine cached resources. Mobile performance and independent browser restart persistence verification pending.
+- Next: prepare v0.0.3 GARDEN BLOOM for PWA mobile testing, then commit, merge and push after release checks. Batch 17 farm connections and Batch 18 Berry Garden deferred until publication.
+- No commit or publication at this checkpoint.
