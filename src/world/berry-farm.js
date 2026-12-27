@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { createGarden } from './garden.js';
 import { getGardenMaterial } from './materials.js';
 import { berryFarmLayout } from './berry-layout.js';
+import { farmFenceOpenings } from './fence-layout.js';
 import { createBerryVisual } from './berry-visuals.js';
 
 // Staged construction factory; runtime activation is deliberately separate.
-export function createBerryFarm(parent) {
+export function createBerryFarm(parent, {orchardPreview=false} = {}) {
     const layout = berryFarmLayout();
     const {tile,definition,level,openings,obstacles} = layout;
-    const garden = createGarden(parent,level,openings);
+    const garden = createGarden(parent,level,orchardPreview === true ? farmFenceOpenings(3,[2,4],{south:0}) : openings);
     garden.group.name = 'Farm 03 - Berry Garden';
     garden.group.position.set(tile.x,0,tile.z);
     const cache = new Map();

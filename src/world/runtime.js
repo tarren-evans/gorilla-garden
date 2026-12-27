@@ -21,6 +21,7 @@ import { getConnectionBetween } from './connections.js';
 import { createConnectionAccess } from './connection-access.js';
 import { createExpansionGate } from './gate.js';
 import { createBerryFarm } from './berry-farm.js';
+import { createOrchardFarm } from './orchard-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -43,6 +44,8 @@ export function createWorldRuntime(scene, options = {}) {
     root.add(countrysideRoot, terrainRoot, actorRoot);
     scene.add(root);
 
+    const orchardPreview = options.testExpansion !== true;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -114,18 +117,19 @@ export function createWorldRuntime(scene, options = {}) {
         movementBounds=navigation.bounds;
     }
     function prepareExpansion(id=2) {
-        if (![2,3].includes(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
+        if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):createBerryFarm(staging);
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):createOrchardFarm(staging);
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         return {staging,farm,path,id};
     }
     function commitExpansion(prepared,animate=true) {
-        if(!prepared || loadedFarms.has(prepared.id) || !loadedFarms.has(prepared.id-1)) return false;
+        if(!prepared?.staging?.isGroup || prepared.farm?.id!==prepared.id || !allowsExpansion(prepared.id) || !links.has(prepared.id) || loadedFarms.has(prepared.id) || !loadedFarms.has(prepared.id-1)) return false;
         const {staging,farm,path,id}=prepared;
         terrainRoot.add(staging);
         state.unlock(id); loadedFarms.set(id,farm);
         if(id===2) { addLink(2,3,terrainRoot); expansion=Object.freeze({secondFarm:farm,path}); }
+        if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
         links.get(id).access.sync(animate);
         update(0);
         return true;

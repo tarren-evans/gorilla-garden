@@ -94,3 +94,13 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Clouds hidden in overhead gameplay, continuous drift retained, hidden matrix writes suspended; first-person and menu atmosphere preserved. User accepted visual result.
 - Accepted build: 61 modules, JS gzip 176.38 kB, CSS gzip 5.06 kB, cache e57095e1db497fe958a0bf6f. Mobile performance not measured for Batch 17.
 - Next: Batch 18 Farm 03 Berry Garden, reusable berry lifecycle, progression and persistence; preserve published release until separate publication checkpoint.
+
+## Batch 20 accepted Orchard Harvest checkpoint (2026-12-27)
+- Release candidate v0.0.5 ORCHARD HARVEST. Published starting baseline: v0.0.4 BERRY BLOOM, 1fa15dd83d57912a02cd43369d5efcadb79e6394.
+- Four playable farms. Farm 04 has six fixed apple/pear tree sites, a Fruit Stand, water station, gravel approaches and reciprocal Farm 03 gate. Farm 05 and later remain inaccessible.
+- Farm 04 unlock: 15 lifetime berries and 175 CamCamCredits at the Berry Shop. Fruit uses shared water and currency, initial and repeat growth, retained trees, persistent lifetime harvest/discovery counts and the existing 24-hour offline cap.
+- Orchard balance: apple 40 seed / 120s initial / 60s repeat / 4 fruit / 12 sale; pear 55 / 150s / 75s / 5 / 14. No balance change in release promotion.
+- Existing save version and keys remain intact; orchard payload is ownership-gated. Developer mode is localhost Vite only, memory-only, and absent from production access. Preview files are development-only and excluded from the deployment artifact.
+- Steps 20.1-20.7 accepted by user. Step 20.8 R1: 36/36 regression files, 27/27 candidate hashes, 128/128 protected repository inventory, two deterministic production builds; independent worker install, offline-byte and cache-recovery simulations passed. Browser installation/offline and deployed Pages acceptance are separate checks.
+- Qualified pre-promotion build: 80 modules, JS 698.09 kB / gzip 186.45 kB, CSS 22.88 kB / gzip 5.06 kB; 9 cached assets. Pre-promotion cache b5d4efaba6f1ca131d8ed0cc.
+- Release promotion changes display/version metadata and this continuity record only. Next planned farm: Farm 05 Pumpkin Patch; requirements 20 fruit and 250 CamCamCredits are informational until implemented.

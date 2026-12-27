@@ -1,3 +1,7 @@
+import { orchardFarmLayout } from '../world/orchard-layout.js';
+import { ORCHARD_CROP_DEFINITIONS } from '../data/orchard-crops.js';
+import { createRenewableFarm, validateRenewableSave } from './renewable-farm.js';
+import { createOrchardShopServices } from '../ui/orchard-shop.js';
 import { berryFarmLayout } from '../world/berry-layout.js';
 import { createBerryEconomy } from './berry-economy.js';
 import { createBerryShopServices } from '../ui/berry-shop.js';
@@ -84,6 +88,10 @@ export function validateBerrySave(data, unlocked = true) {
     }
     return true;
 }
+export function validateOrchardSave(data,unlocked=false) {
+    return validateRenewableSave(data,{crops:ORCHARD_CROP_DEFINITIONS,plots:orchardFarmLayout().plots,unlocked,seedCapacity:FARMING_SETTINGS.seedCapacity});
+}
+
 export function validateFarmingSave(
     data,
     plotIds,
@@ -177,7 +185,8 @@ export function createFarmingState(
     random = Math.random,
     vegetablePlots = {},
     developer = false,
-    isBerryUnlocked = () => false
+    isBerryUnlocked = () => false,
+    isOrchardUnlocked = () => false
 ) {
     const plots = new Map();
 
@@ -228,6 +237,14 @@ export function createFarmingState(
     const berryGameplay = createBerryGameplay(berryResources, () => isBerryUnlocked() || (developer && berryAccess));
     function enableBerryPreview() { if (developer) berryAccess = true; }
     function berryStock(id) { return {...berryResources.berries[id]}; }
+    // Fruit uses the same adventure ledger and an ownership-gated save adapter.
+    const orchardInventory = Object.fromEntries(Object.keys(ORCHARD_CROP_DEFINITIONS).map(id => [id,{seeds:0,produce:0,harvested:0,sold:0}]));
+    const orchardActive = () => isOrchardUnlocked() === true;
+    const orchardGameplay = createRenewableFarm({crops:ORCHARD_CROP_DEFINITIONS,
+        plots:orchardFarmLayout().plots,inventory:orchardInventory,resources:berryResources,
+        isUnlocked:orchardActive,seedCapacity:FARMING_SETTINGS.seedCapacity});
+    const orchardStock = id => Object.hasOwn(orchardInventory,id) ? {...orchardInventory[id]} : null;
+    const orchardCounts = () => Object.fromEntries(Object.entries(orchardInventory).map(([id,v])=>[`crop:${id}`,v.harvested]));
     function vegetableSnapshot() {
         return {
             inventory: Object.fromEntries(Object.entries(vegetables).map(([id, v]) => [id, { ...v }])),
@@ -287,6 +304,7 @@ export function createFarmingState(
             if (options.vegetables) for (const v of Object.values(vegetables)) v.seeds = FARMING_SETTINGS.seedCapacity;
         }
         if (options.seeds && berryAccess) for (const stock of Object.values(berryResources.berries)) stock.seeds = FARMING_SETTINGS.seedCapacity;
+        if (options.seeds && orchardActive()) for (const stock of Object.values(orchardInventory)) stock.seeds = FARMING_SETTINGS.seedCapacity;
         if (options.water) refillWater();
         if (options.growth) update(86400);
         return true;
@@ -316,10 +334,11 @@ export function createFarmingState(
         return plot ? { ...plot } : null;
     }
 
-    function exportSave() {
+    function exportSave({orchardUnlocked=orchardActive()}={}) {
 
         return {
             inventory: snapshot(),
+            ...(orchardUnlocked ? {orchard:{inventory:Object.fromEntries(Object.entries(orchardInventory).map(([id,v])=>[id,{...v}])),plots:orchardGameplay.snapshot()}} : {}),
             ...(isBerryUnlocked() ? {berries:{inventory:Object.fromEntries(Object.entries(berryResources.berries).map(([id,v])=>[id,{...v}])),plots:berryGameplay.snapshot()}} : {}),
             ...(vegetableBeds.size ? { vegetables: vegetableSnapshot() } : {}),
             plots: [...plots].map(([id, plot]) => ({
@@ -330,6 +349,7 @@ export function createFarmingState(
     }
 
     function restoreSave(data, offlineSeconds = 0) {
+        if (!validateOrchardSave(data?.orchard,orchardActive())) return false;
         if (!validateBerrySave(data?.berries,isBerryUnlocked())) return false;
         if (!validateVegetableSave(data?.vegetables) || (data?.vegetables && !vegetableBeds.size)) return false;
         if (
@@ -371,6 +391,7 @@ export function createFarmingState(
         }
         for (const id of Object.keys(berryResources.berries)) Object.assign(berryResources.berries[id],data.berries?.inventory[id] ?? {seeds:0,produce:0,harvested:0,sold:0});
         berryGameplay.restore(data.berries?.plots ?? berryFarmLayout().plots.map(p=>({id:p.id,cropId:null,stage:"empty",elapsed:0,established:false})));
+        if (!orchardGameplay.restore(data.orchard)) return false;
         update(normalizeOfflineSeconds(offlineSeconds));
 
         return true;
@@ -442,6 +463,7 @@ export function createFarmingState(
     function update(delta) {
         if (!Number.isFinite(delta) || delta <= 0) return;
         berryGameplay.advance(delta);
+        orchardGameplay.advance(delta);
         for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
         for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
     }
@@ -487,6 +509,7 @@ export function createFarmingState(
         depositCarrots,
         developerTick,
         berryGameplay, enableBerryPreview, berryStock, berryEconomy, berryCounts,
+        orchardGameplay, orchardStock, orchardCounts,
         vegetableSnapshot,
         buyVegetableSeeds,
         sellVegetables,
@@ -549,7 +572,8 @@ export function createFarmingSystem({
         Math.random,
         VEGETABLE_PLOTS,
         developer,
-        () => world.getFarmStatus(3).unlocked
+        () => world.getFarmStatus(3).unlocked,
+        () => !!world.getLoadedFarm(4) && world.getFarmStatus(4).unlocked
     );
 
 
@@ -605,6 +629,17 @@ export function createFarmingSystem({
             {type:'berry-water',id:'berry-water',x:berryFarm.tile.x-9,z:berryFarm.tile.z-4,range:FARMING_SETTINGS.stationRange});
     }
     attachBerryFarm();
+    let orchardFarm = null;
+    const orchardServices = createOrchardShopServices(state.orchardGameplay,()=>!!orchardFarm && world.getFarmStatus(4).unlocked);
+    function attachOrchardFarm() {
+        if (orchardFarm || !world.getLoadedFarm(4)) return;
+        orchardFarm = world.getLoadedFarm(4);
+        const {tile,level} = orchardFarm;
+        targets.push(...orchardFarm.garden.plots.map(plot => ({type:'orchard-plot',id:plot.id,x:plot.x+tile.x,z:plot.z+tile.z,range:FARMING_SETTINGS.plotRange})),
+            {type:'orchard-shop',id:'orchard-shop',x:tile.x+level.stations.shop.x,z:tile.z+level.stations.shop.z,range:FARMING_SETTINGS.stationRange},
+            {type:'orchard-water',id:'orchard-water',x:tile.x+level.stations.water.x,z:tile.z+level.stations.water.z+2,range:FARMING_SETTINGS.stationRange});
+    }
+    attachOrchardFarm();
     const soilMaterial = getGardenMaterial(0x50321e, 'wetSoil');
 
     const leafMaterial = getGardenMaterial(0x43a83e, 'leaf');
@@ -714,7 +749,7 @@ export function createFarmingSystem({
     const inventoryItems = [
         ['farm-seeds', 'carrotSeed'], ['farm-water', 'water'],
         ['farm-carrots', 'carrot'], ['farm-golden-carrots', 'goldenCarrot'],
-        ...getFarmCrops(2).concat(Object.values(BERRY_CROP_DEFINITIONS)).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
+        ...getFarmCrops(2).concat(Object.values(BERRY_CROP_DEFINITIONS), Object.values(ORCHARD_CROP_DEFINITIONS)).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
     ];
     hud.innerHTML = `
         <div class="farming-inventory">
@@ -748,8 +783,16 @@ export function createFarmingSystem({
     const coinBadge = app.querySelector('.level-badge');
     const creditCount = coinBadge.querySelector('.credit-count');
 
-    function expansionStatus() {
+    function expansionStatus(farmId = null) {
         const inventory = state.snapshot();
+        if (farmId===4 || (farmId===null && world.getFarmStatus(4).unlocked)) {
+            const fruit=Object.values(state.orchardCounts()).reduce((sum,v)=>sum+v,0);
+            return evaluateExpansion(4,{fruit},inventory.coins,world.getFarmStatus(4).unlocked,false);
+        }
+        if (farmId===3 || (farmId===null && world.getFarmStatus(3).unlocked)) {
+            const berries=Object.values(state.berryCounts()).reduce((sum,v)=>sum+v,0);
+            return evaluateExpansion(3,{berries},inventory.coins,world.getFarmStatus(3).unlocked,world.getFarmStatus(4).unlocked);
+        }
 
         if (world.getFarmStatus(2).unlocked) {
             const vegetables = Object.values(state.vegetableSnapshot().inventory).reduce((sum,v)=>sum+v.harvested,0);
@@ -768,18 +811,22 @@ export function createFarmingSystem({
         app,
         state,
         getExpansion: expansionStatus,
-        onExpand() {
-            const status = expansionStatus();
+        onExpand(farmId=null) {
+            const status = expansionStatus(farmId);
+            if (farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
             if (!status.eligible || !onExpansionPurchase(status, state)) return false;
             shopUI.close();
             effects.celebrate(player.position.x, player.position.z);
-            notify(`New Farm Unlocked! ${status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
+            notify(`New Farm Unlocked! ${status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
             refresh();
             return true;
         },
         getBerryOffers: () => berryServices.offers(),
         berryNearby: () => berryServices.nearby(player.position.x,player.position.z),
         berryTransact: (action,id) => berryServices.transact(action,id,player.position.x,player.position.z),
+        getOrchardOffers: () => orchardServices.offers(),
+        orchardNearby: () => orchardServices.nearby(player.position.x,player.position.z),
+        orchardTransact: (action,id) => orchardServices.transact(action,id,player.position.x,player.position.z),
         getVegetables: () => vegetableFarm ? state.vegetableSnapshot().inventory : null,
         seedCapacity: FARMING_SETTINGS.seedCapacity,
         onChange(open) {
@@ -825,6 +872,15 @@ export function createFarmingSystem({
 
         const inventory = state.snapshot();
 
+        if (target.type === 'orchard-shop') return {label:'Open Fruit Stand',hint:'Buy seeds and sell fruit.',enabled:orchardServices.nearby(player.position.x,player.position.z)};
+        if (target.type === 'orchard-water') return {label:'Refill Water',hint:'Free water refill.',enabled:!!orchardFarm && inventory.water<FARMING_SETTINGS.waterCapacity};
+        if (target.type === 'orchard-plot') {
+            const bed=state.orchardGameplay.getPlot(target.id), crop=ORCHARD_CROP_DEFINITIONS[bed.cropType], stock=state.orchardStock(crop.id);
+            if (bed.stage==='empty') return {label:`Plant ${crop.name}`,hint:`Seeds: ${stock.seeds}`,enabled:stock.seeds>0};
+            if (bed.stage==='planted') return {label:'Water',hint:bed.established?'Water for another harvest':`${crop.name} needs water`,enabled:inventory.water>0};
+            if (bed.stage==='mature') return {label:`Harvest ${crop.name}`,hint:`Ready: ${crop.yieldPerHarvest} fruit`,enabled:true};
+            return {label:'Growing...',hint:`Ready in ${Math.ceil((bed.established?crop.regrowthSeconds:crop.growthSeconds)-bed.elapsed)}s`,enabled:false};
+        }
         if (target.type === 'berry-shop') return {label:'Open Berry Shop',hint:'Buy seeds and sell berries.',enabled:berryServices.nearby(player.position.x,player.position.z)};
         if (target.type === 'berry-water') return {label:'Refill Water',hint:'Free water refill.',enabled:inventory.water<FARMING_SETTINGS.waterCapacity};
         if (target.type === 'berry-plot') {
@@ -954,7 +1010,7 @@ export function createFarmingSystem({
             missionDescription,
             expansion.alreadyUnlocked
                 ? 'Berry Garden is open!'
-                : expansion.farmId===2?'Grow vegetables and earn your next farm!':'Grow carrots and earn your next farm!'
+                : expansion.farmId===4?'Fruit Orchard is open!':expansion.farmId===3?'Harvest berries and earn your Fruit Orchard!':expansion.farmId===2?'Grow vegetables and earn your next farm!':'Grow carrots and earn your next farm!'
         );
 
         setText(
@@ -1008,7 +1064,6 @@ export function createFarmingSystem({
                 updateInventoryItem(`farm-${crop.id}-seeds`, data.inventory[crop.id].seeds);
                 updateInventoryItem(`farm-${crop.id}-produce`, data.inventory[crop.id].produce);
             }
-            setText(missionProgress, `Vegetables: ${data.inventory.lettuce.harvested + data.inventory.tomato.harvested}/10 | Coins: ${inventory.coins}/100`);
         }
         attachBerryFarm();
         if (berryFarm) berryFarm.updateBerryVisuals(state.berryGameplay);
@@ -1016,6 +1071,17 @@ export function createFarmingSystem({
             const stock=state.berryStock(crop.id);
             updateInventoryItem(`farm-${crop.id}-seeds`,stock.seeds,!!berryFarm);
             updateInventoryItem(`farm-${crop.id}-produce`,stock.produce,!!berryFarm);
+        }
+        attachOrchardFarm();
+        if (orchardFarm) {
+            orchardFarm.updateOrchardVisuals(state.orchardGameplay);
+            for (const crop of Object.values(ORCHARD_CROP_DEFINITIONS)) {
+                const stock=state.orchardStock(crop.id);
+                updateInventoryItem(`farm-${crop.id}-seeds`,stock.seeds);
+                updateInventoryItem(`farm-${crop.id}-produce`,stock.produce);
+            }
+            setText(missionDescription,'Fruit Orchard is open!');
+            setText(missionProgress,`Fruit: ${Object.values(state.orchardCounts()).reduce((a,b)=>a+b,0)}/20 | Coins: ${inventory.coins}/250 | Farm 05 coming soon`);
         }
         const action = describe(currentTarget());
 
@@ -1046,6 +1112,27 @@ export function createFarmingSystem({
             return false;
         }
 
+        if (target.type === 'orchard-shop') return shopUI.open('orchard');
+        if (target.type === 'orchard-water' || target.type === 'orchard-plot') {
+            if (!orchardFarm || !world.getFarmStatus(4).unlocked) return false;
+            if (target.type==='orchard-water') {
+                if (!state.refillWater()) return false;
+                notify('Watering can filled!');
+            } else {
+                const bed=state.orchardGameplay.getPlot(target.id), crop=ORCHARD_CROP_DEFINITIONS[bed.cropType];
+                const before=state.orchardStock(crop.id).harvested;
+                const action=state.orchardGameplay.interact(target.id);
+                if (!action) return false;
+                if (action==='water') playWaterEffect(target);
+                if (action==='harvest') {
+                    const quantity=state.orchardStock(crop.id).harvested-before;
+                    if (!before) onDiscovery({key:`crop:${crop.id}`,id:crop.id});
+                    onHarvest({id:crop.id,quantity,discovery:!before,completed:false});
+                }
+                notify(action==='harvest'?`+${crop.yieldPerHarvest} ${crop.name} | Water to regrow`:action==='plant'?`${crop.name} planted!`:`${crop.name} growing!`);
+            }
+            refresh(); onProgressChange(); return true;
+        }
         if (target.type === 'berry-shop') return shopUI.open('berry');
         if (target.type === 'berry-water' || target.type === 'berry-plot') {
             if (!berryFarm || !world.getFarmStatus(3).unlocked) return false;

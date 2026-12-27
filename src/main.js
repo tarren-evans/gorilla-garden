@@ -1,4 +1,5 @@
 import { createHarvestBanners } from './ui/harvest-banners.js';
+import { ORCHARD_COLLECTION_CATALOG } from './data/orchard-collections.js';
 import { BERRY_COLLECTION_CATALOG } from "./data/berry-collections.js";
 import { createLiveCollections, createDiscoveryTracker } from './data/collections.js';
 import { itemIconMarkup } from './ui/item-icons.js';
@@ -15,7 +16,7 @@ import { createOverheadControls } from './player/overhead-controls.js';
 import { createGameNavigation } from './ui/navigation.js';
 import {
     createFarmingSystem,
-    validateFarmingSave, validateVegetableSave, validateBerrySave
+    validateFarmingSave, validateVegetableSave, validateBerrySave, validateOrchardSave
 } from './gameplay/farming.js';
 
 import {
@@ -85,6 +86,7 @@ function initialize() {
         localHost &&
         new URLSearchParams(location.search).get('expansion') === '1';
 
+    const orchardEnabled = !testExpansion;
     const world = createWorldRuntime(scene, {
         testExpansion
     });
@@ -103,7 +105,8 @@ function initialize() {
         testExpansion,
 
         validate(data) {
-            return (testExpansion ? data.unlockedFarms.length === 2 : data.unlockedFarms.length <= 3) &&
+            return (testExpansion ? data.unlockedFarms.length === 2 : data.unlockedFarms.length <= 4) &&
+                validateOrchardSave(data.farming.orchard, data.unlockedFarms.includes(4)) &&
                 validateBerrySave(data.farming.berries, data.unlockedFarms.includes(3)) &&
                 validateVegetableSave(data.farming.vegetables, data.unlockedFarms.includes(2)) &&
                 validateFarmingSave(
@@ -122,6 +125,7 @@ function initialize() {
         world.commitExpansion(world.prepareExpansion(), false);
     }
     if (savedAdventure?.unlockedFarms.includes(3)) world.commitExpansion(world.prepareExpansion(3), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(4)) world.commitExpansion(world.prepareExpansion(4), false);
     let adventureStarted = savedAdventure !== null;
     let resettingAdventure = false;
     let lastSaveTime = 0;
@@ -216,7 +220,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.4 // BERRY BLOOM
+            v0.0.5 // ORCHARD HARVEST
         </div>
 
         <button
@@ -349,7 +353,7 @@ function initialize() {
             saveAdventure();
         },
         onExpansionPurchase(status, state) {
-            if (!adventureStarted || resettingAdventure || testExpansion || ![2,3].includes(status.nextFarmId) || world.getFarmStatus(status.nextFarmId).unlocked) return false;
+            if (!adventureStarted || resettingAdventure || testExpansion || !status.eligible || ![2,3,4].includes(status.nextFarmId) || world.getFarmStatus(status.nextFarmId).unlocked) return false;
             let prepared;
             try { prepared = world.prepareExpansion(status.nextFarmId); } catch (error) { console.error(error); return false; }
             if (!prepared) return false;
@@ -368,12 +372,14 @@ function initialize() {
         }
     });
 
-    discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave(), () => farming.state.berryCounts(), BERRY_COLLECTION_CATALOG);
+    const collectionCatalog = orchardEnabled ? ORCHARD_COLLECTION_CATALOG : BERRY_COLLECTION_CATALOG;
+    const collectionCounts = () => orchardEnabled ? {...farming.state.berryCounts(),...farming.state.orchardCounts()} : farming.state.berryCounts();
+    discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave(), collectionCounts, collectionCatalog);
     const collections = createLiveCollections({
         readFarming: () => farming.state.exportSave(),
         readUnlockedFarms: () => world.getLoadedFarmIds(),
-        readCounts: () => farming.state.berryCounts(),
-        catalog: BERRY_COLLECTION_CATALOG
+        readCounts: collectionCounts,
+        catalog: collectionCatalog
     });
 
     function saveAdventure(ownership = world.getLoadedFarmIds()) {
@@ -383,7 +389,7 @@ function initialize() {
         }
 
         const success = adventureStore.save({
-            farming: farming.state.exportSave(),
+            farming: farming.state.exportSave({orchardUnlocked:ownership.includes(4)}),
             collections: discoveryTracker.exportSave(),
 
             player: {
@@ -760,9 +766,15 @@ function initialize() {
         function refreshFarms() {
             select.replaceChildren(...world.getLoadedFarmIds().map(id => new Option(`Farm ${id}`, String(id))));
         }
+        button('Unlock through Berry Garden', () => {
+            if (!world.getLoadedFarm(2)) world.commitExpansion(world.prepareExpansion(), false);
+            if (!world.getLoadedFarm(3)) world.commitExpansion(world.prepareExpansion(3), false);
+            farming.refresh(); refreshFarms(); saveAdventure();
+        });
         button('Unlock all built farms', () => {
             if (!world.getLoadedFarm(2)) world.commitExpansion(world.prepareExpansion(), false);
             if (!world.getLoadedFarm(3)) world.commitExpansion(world.prepareExpansion(3), false);
+            if (orchardEnabled && !world.getLoadedFarm(4)) world.commitExpansion(world.prepareExpansion(4), false);
             farming.refresh(); refreshFarms(); saveAdventure();
         });
         refreshFarms(); panel.append(select);
