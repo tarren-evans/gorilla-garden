@@ -1,6 +1,6 @@
 {
   "name": "gorilla-garden",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "type": "module",
   "description": "A colorful farming adventure.",

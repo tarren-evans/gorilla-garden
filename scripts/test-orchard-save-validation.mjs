@@ -48,5 +48,5 @@ for(const [berries,coins,eligible] of [[14,175,false],[15,174,false],[15,175,tru
 }
 assert.match(renewableExpansionMarkup(evaluateExpansion(3,{berries:20},300,true,true)),/Already Unlocked/);
 const future=renewableExpansionMarkup(evaluateExpansion(4,{fruit:20},250),true);
-assert.match(future,/Coming soon/); assert.doesNotMatch(future,/data-orchard-unlock/);
-console.log('Orchard save schema and shop progression: strict validation, atomic restore, offline-ready stages, purchase boundaries, Farm 05 informational PASS');
+assert.match(future,/Ready to unlock/); assert.match(future,/data-pumpkin-unlock/); assert.doesNotMatch(future,/data-orchard-unlock/);
+console.log('Orchard save schema and shop progression: strict validation, atomic restore, offline-ready stages, purchase boundaries, Farm 05 unlock offer PASS');

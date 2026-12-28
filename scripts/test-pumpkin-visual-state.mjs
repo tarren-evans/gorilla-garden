@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { pumpkinVisualState as visual } from '../src/gameplay/pumpkin-visual-state.js';
+import { CROP_STAGES } from '../src/gameplay/crop-visual-state.js';
+const states=CROP_STAGES.map(stage=>visual({stage}));
+assert.deepEqual(visual(null),states[0]);
+assert.deepEqual(states.map(s=>s.seed),[false,true,false,false,false]);
+assert.deepEqual(states.map(s=>s.wet),[false,false,true,true,true]);
+assert.deepEqual(states.map(s=>s.plant),[false,false,true,true,true]);
+assert.deepEqual(states.map(s=>s.scale),[1,1,.35,.7,1]);
+assert.deepEqual(states.map(s=>s.flowers),[false,false,false,true,false]);
+assert.deepEqual(states.map(s=>s.unripe),[false,false,false,true,false]);
+assert.deepEqual(states.map(s=>s.ripe),[false,false,false,false,true]);
+assert.deepEqual(visual({stage:'empty',established:true}),states[0]);
+assert.throws(()=>visual({stage:'invalid'}),/Invalid crop stage/);
+console.log('Pumpkin crop visual stages: seed, watering, foliage, fruit development, ripeness and complete harvest reset PASS');

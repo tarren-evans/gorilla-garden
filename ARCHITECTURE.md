@@ -104,3 +104,11 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Steps 20.1-20.7 accepted by user. Step 20.8 R1: 36/36 regression files, 27/27 candidate hashes, 128/128 protected repository inventory, two deterministic production builds; independent worker install, offline-byte and cache-recovery simulations passed. Browser installation/offline and deployed Pages acceptance are separate checks.
 - Qualified pre-promotion build: 80 modules, JS 698.09 kB / gzip 186.45 kB, CSS 22.88 kB / gzip 5.06 kB; 9 cached assets. Pre-promotion cache b5d4efaba6f1ca131d8ed0cc.
 - Release promotion changes display/version metadata and this continuity record only. Next planned farm: Farm 05 Pumpkin Patch; requirements 20 fruit and 250 CamCamCredits are informational until implemented.
+
+## Batch 22 accepted Pumpkin Harvest checkpoint (2026-12-27)
+- Release candidate v0.0.6 PUMPKIN HARVEST. Starting baseline: v0.0.5 ORCHARD HARVEST, d23f28b9d86ee134c1284e3f84903f35dc01cb6d.
+- Five playable farms. Farm 05 Pumpkin Patch has six large recessed garden beds, three pumpkin and three corn plots, winding paths, a shop and shared water. Farm 06 and later remain locked.
+- Farm 05 unlock: 20 lifetime fruit and 250 CamCamCredits at the Fruit Stand. Pumpkin: 45 seed / 120s growth / 2 yield / 40 sale. Corn: 35 seed / 90s growth / 3 yield / 22 sale. Both crops are annual and require replanting.
+- Shared resources, lifetime discoveries and normal ownership-gated save persistence; legacy and offline restore, save-before-commit and locked-save rejection covered by automated tests. Developer infinite seeds fill capacity and prevent purchasing until disabled.
+- Steps 22.1-22.5 accepted; manual developer gameplay confirmed repeat harvest and replanting with infinite seeds disabled. Step 22.5: 45/45 regression files passed. Normal Adventure progression and persistence covered by automation; manual normal-mode PWA acceptance remains a separate check.
+- Release promotion changes metadata and this continuity record only. Next planned farm: Farm 06 Chicken Farm; six individually modeled family chickens. Unlock requirement of 15 large crops and 350 CamCamCredits remains informational until implemented.

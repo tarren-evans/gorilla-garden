@@ -22,6 +22,7 @@ import { createConnectionAccess } from './connection-access.js';
 import { createExpansionGate } from './gate.js';
 import { createBerryFarm } from './berry-farm.js';
 import { createOrchardFarm } from './orchard-farm.js';
+import { createPumpkinFarm } from './pumpkin-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -45,7 +46,8 @@ export function createWorldRuntime(scene, options = {}) {
     scene.add(root);
 
     const orchardPreview = options.testExpansion !== true;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview);
+    const pumpkinEnabled = orchardPreview;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -119,7 +121,7 @@ export function createWorldRuntime(scene, options = {}) {
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):createOrchardFarm(staging);
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):createPumpkinFarm(staging);
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         return {staging,farm,path,id};
     }
@@ -130,6 +132,7 @@ export function createWorldRuntime(scene, options = {}) {
         state.unlock(id); loadedFarms.set(id,farm);
         if(id===2) { addLink(2,3,terrainRoot); expansion=Object.freeze({secondFarm:farm,path}); }
         if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
+        if(id===4 && pumpkinEnabled) addLink(4,5,terrainRoot);
         links.get(id).access.sync(animate);
         update(0);
         return true;

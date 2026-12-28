@@ -183,7 +183,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.5 // ORCHARD HARVEST
+                        v0.0.6 // PUMPKIN HARVEST
                     </div>
                 </div>
             </div>

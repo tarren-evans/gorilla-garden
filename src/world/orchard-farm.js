@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createGarden } from './garden.js';
 import { getGardenMaterial } from './materials.js';
 import { orchardFarmLayout } from './orchard-layout.js';
+import { farmFenceOpenings } from './fence-layout.js';
 import { createOrchardVisual } from './orchard-visuals.js';
 
 const unitBox=new THREE.BoxGeometry(1,1,1);
@@ -65,10 +66,10 @@ function createWaterStation(parent,station) {
 }
 
 // Construction only; ownership, collisions, gates and persistence remain with runtime.
-export function createOrchardFarm(parent) {
+export function createOrchardFarm(parent,{pumpkinEnabled=false}={}) {
     const layout=orchardFarmLayout();
     const {tile,definition,level,openings,obstacles}=layout;
-    const garden=createGarden(parent,level,openings);
+    const garden=createGarden(parent,level,pumpkinEnabled===true?farmFenceOpenings(4,[3,5],{south:0}):openings);
     garden.group.name='Farm 04 - Fruit Orchard';garden.group.position.set(tile.x,0,tile.z);
     if(garden.plots.length!==layout.plots.length)throw new Error('Orchard plot count mismatch');
     const visuals=new Map();
@@ -83,6 +84,11 @@ export function createOrchardFarm(parent) {
         const mesh=box(paths,path.maxX-path.minX,.025,path.maxZ-path.minZ,0xe8cf97,'path',
             (path.minX+path.maxX)/2-tile.x,.116,(path.minZ+path.maxZ)/2-tile.z);
         mesh.name=path.id;
+    }
+    if(pumpkinEnabled===true){
+        // Continue the existing center path to the east gate when Farm 05 is supported.
+        const east=box(paths,2.2,.025,1.4,0xe8cf97,'path',10.9,.116,0);
+        east.name='orchard-east-preview-path';
     }
     const shop=createFruitStand(garden.group);
     const waterStation=createWaterStation(garden.group,level.stations.water);

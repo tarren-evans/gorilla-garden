@@ -36,13 +36,15 @@ for(const [from,to] of [[70.5,79.5],[79.5,70.5]]){
     const result=preview.navigation.move(from,0,to-from,0);
     assert.ok(Math.abs(result.x-to)<.01,'bidirectional gate traversal');
 }
-assert.equal(preview.prepareExpansion(5),null);
+assert.ok(preview.prepareExpansion(5));
+assert.equal(preview.getFarmStatus(5).unlocked,false);
 assert.equal(preview.navigation.isBlocked(getFarmTile(5).x,0),true);
 assert.equal(normal.getLoadedFarm(4),null);
 unlock(normal,4,false);
 assert.equal(normal.getFarmStatus(4).unlocked,true);
 assert.equal(normal.navigation.isBlocked(getFarmTile(4).x,0),false);
-assert.equal(normal.prepareExpansion(5),null);
+assert.ok(normal.prepareExpansion(5));
+assert.equal(normal.getFarmStatus(5).unlocked,false);
 const isolated=createWorldRuntime(new THREE.Scene(),{testExpansion:true});
 unlock(isolated,3);
 assert.equal(isolated.prepareExpansion(4),null);

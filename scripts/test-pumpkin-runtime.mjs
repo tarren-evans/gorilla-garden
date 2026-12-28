@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createWorldRuntime } from '../src/world/runtime.js';
+import { resolveDeveloperMode,createMemoryStorage } from '../src/data/developer-mode.js';
+const unlock=(world,id,animate=false)=>{
+    const prepared=world.prepareExpansion(id);assert.ok(prepared,'prepare '+id);
+    assert.equal(world.commitExpansion(prepared,animate),true);
+    assert.equal(world.commitExpansion(prepared,animate),false);
+};
+const normal=createWorldRuntime(new THREE.Scene());
+for(const id of [2,3,4])unlock(normal,id);
+assert.ok(normal.prepareExpansion(5));
+assert.equal(normal.getFarmStatus(5).unlocked,false);
+assert.equal(normal.navigation.isBlocked(120,0),true);
+assert.ok(normal.getLoadedFarm(4).garden.group.getObjectByName('orchard-east-preview-path'));
+const preview=createWorldRuntime(new THREE.Scene());
+assert.equal(preview.prepareExpansion(5),null);
+for(const id of [2,3,4])unlock(preview,id);
+assert.equal(preview.navigation.isBlocked(105,0),true);
+assert.equal(preview.getFarmStatus(5).loaded,false);
+unlock(preview,5,true);
+assert.equal(preview.navigation.isBlocked(105,0),true);
+for(let i=0;i<14;i++)preview.update(.1);
+assert.deepEqual(preview.getLoadedFarmIds(),[1,2,3,4,5]);
+assert.equal(preview.getFarmStatus(5).unlocked,true);
+const farm=preview.getLoadedFarm(5);
+assert.equal(farm.visuals.size,6);
+assert.equal(preview.navigation.isBlocked(farm.tile.x,farm.tile.z),false);
+for(const plot of farm.garden.plots)assert.equal(preview.navigation.isBlocked(farm.tile.x+plot.x,farm.tile.z+plot.z),true);
+for(const [from,to] of [[100.5,109.5],[109.5,100.5]]){
+    const pos=preview.navigation.move(from,0,to-from,0);
+    assert.ok(Math.abs(pos.x-to)<.01,'bidirectional traverse '+from);
+}
+assert.equal(preview.prepareExpansion(6),null);
+assert.equal(preview.getFarmStatus(6).unlocked,false);
+assert.equal(preview.navigation.isBlocked(120,15),true);
+assert.equal(normal.getLoadedFarm(5),null);
+const isolated=createWorldRuntime(new THREE.Scene(),{testExpansion:true});
+unlock(isolated,3);assert.equal(isolated.prepareExpansion(4),null);assert.equal(isolated.prepareExpansion(5),null);
+assert.equal(resolveDeveloperMode({hostname:'127.0.0.1',search:'?dev=1'},true),true);
+assert.equal(resolveDeveloperMode({hostname:'127.0.0.1',search:'?dev=1'},false),false);
+assert.equal(resolveDeveloperMode({hostname:'example.com',search:'?dev=1'},true),false);
+const storage=createMemoryStorage(),other=createMemoryStorage();
+storage.setItem('preview','5');assert.equal(other.getItem('preview'),null);
+console.log('Pumpkin runtime: normal owned activation, delayed gate activation, bidirectional traversal, solid beds, Farm 06 closed and sandbox isolation PASS');

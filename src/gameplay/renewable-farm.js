@@ -1,5 +1,5 @@
 import { validCropProgress } from './crop-persistence.js';
-import { interactWithCrop } from './crop-engine.js';
+import { interactWithCrop, plantCrop, advanceCrop, harvestCrop } from './crop-engine.js';
 import { createRenewablePlot, plantRenewable, waterRenewable, advanceRenewable, harvestRenewable } from './renewable-crop.js';
 
 const valid = n => Number.isSafeInteger(n) && n >= 0;
@@ -8,7 +8,7 @@ const validStock = s => !!s && [s.seeds,s.produce,s.harvested,s.sold].every(vali
     && s.produce === s.harvested - s.sold;
 
 // A complete owned-farm snapshot is required; locked farms cannot carry fruit state.
-export function validateRenewableSave(data,{crops,plots,unlocked,seedCapacity=99}) {
+export function validateCropFarmSave(data,{crops,plots,unlocked,seedCapacity=99}) {
     if (!unlocked) return data === undefined;
     if (!data || !data.inventory || typeof data.inventory !== 'object' || Array.isArray(data.inventory) ||
         !Array.isArray(data.plots) || data.plots.length !== plots.length ||
@@ -25,23 +25,34 @@ export function validateRenewableSave(data,{crops,plots,unlocked,seedCapacity=99
         seen.add(p.id);
         const c=crops[p.cropType];
         if (p.stage==='empty' ? p.cropId!==null || p.established : p.cropId!==c.id) return false;
+        if (c.renewable!==true && p.established) return false;
         if (!validCropProgress(p,p.established?c.regrowthSeconds:c.growthSeconds)) return false;
         if (p.established) established[c.id]++;
     }
     return Object.entries(crops).every(([id,c])=>{
         const count=data.inventory[id].harvested/c.yieldPerHarvest;
-        return count>=established[id] && (count===0)===(established[id]===0);
+        return c.renewable===false ? established[id]===0 : count>=established[id] && (count===0)===(established[id]===0);
     });
 }
 
-// Generic perennial adapter. Inventory and ledger are owned by the caller.
-// No storage, world activation, renderer or farm-specific branching.
-export function createRenewableFarm({ crops, plots, inventory, resources, isUnlocked, seedCapacity = 99 }) {
+// Compatibility API: existing orchard/berry callers retain the renewable-only contract.
+export function validateRenewableSave(data,options) {
+    return Object.values(options.crops).every(c=>c.renewable===true) && validateCropFarmSave(data,options);
+}
+export function createRenewableFarm(options) {
+    if (!Object.values(options.crops).every(c=>c.renewable===true)) throw new TypeError('Invalid renewable definition');
+    return createCropFarm(options);
+}
+
+// Shared annual/perennial adapter. Inventory and ledger are owned by the caller.
+// The existing crop-engine still controls all stage transitions.
+export function createCropFarm({ crops, plots, inventory, resources, isUnlocked, seedCapacity = 99 }) {
     if (!positive(seedCapacity) || typeof isUnlocked !== 'function') throw new TypeError('Invalid farm policy');
     const beds = new Map();
     for (const [id,c] of Object.entries(crops)) {
-        if (c.id !== id || c.renewable !== true || c.waterPerCycle !== 1 ||
-            ![c.seedCost,c.saleValue,c.yieldPerHarvest,c.growthSeconds,c.regrowthSeconds].every(positive))
+        if (c.id !== id || typeof c.renewable !== 'boolean' || c.waterPerCycle !== 1 ||
+            ![c.seedCost,c.saleValue,c.yieldPerHarvest,c.growthSeconds].every(positive) ||
+            (c.renewable && !positive(c.regrowthSeconds)))
             throw new TypeError('Invalid renewable definition: ' + id);
         if (!Object.hasOwn(inventory,id) || !validStock(inventory[id]) || inventory[id].seeds > seedCapacity)
             throw new TypeError('Invalid initial inventory: ' + id);
@@ -56,7 +67,10 @@ export function createRenewableFarm({ crops, plots, inventory, resources, isUnlo
     function plant(id) {
         const b = access(id); if (!b) return false;
         const s = inventory[b.crop.id];
-        if (!validStock(s) || s.seeds > seedCapacity || !plantRenewable(b.plot,b.crop,s.seeds)) return false;
+        if (!validStock(s) || s.seeds > seedCapacity) return false;
+        const planted=b.crop.renewable ? plantRenewable(b.plot,b.crop,s.seeds) :
+            plantCrop(b.plot,s.seeds,p=>{p.cropId=b.crop.id;p.established=false;});
+        if (!planted) return false;
         s.seeds--;
         return true;
     }
@@ -69,11 +83,13 @@ export function createRenewableFarm({ crops, plots, inventory, resources, isUnlo
     function harvest(id) {
         const b = access(id); if (!b) return false;
         const s = inventory[b.crop.id], qty = b.crop.yieldPerHarvest;
-        return harvestRenewable(b.plot,() => {
+        const collect=() => {
             if (!validStock(s) || !valid(s.produce+qty) || !valid(s.harvested+qty)) return false;
             s.produce += qty; s.harvested += qty;
             return true;
-        });
+        };
+        return b.crop.renewable ? harvestRenewable(b.plot,collect) :
+            harvestCrop(b.plot,collect,p=>{p.cropId=null;p.established=false;});
     }
     function quote(id,action,quantity = 1) {
         if (!unlocked() || !Object.hasOwn(crops,id) || !positive(quantity) ||
@@ -105,7 +121,7 @@ export function createRenewableFarm({ crops, plots, inventory, resources, isUnlo
     return Object.freeze({
         plant,water,harvest,quote,transact,
         restore(data) {
-            if (!validateRenewableSave(data,{crops,plots,unlocked:unlocked(),seedCapacity})) return false;
+            if (!validateCropFarmSave(data,{crops,plots,unlocked:unlocked(),seedCapacity})) return false;
             for (const id of Object.keys(crops)) {
                 const source=data?.inventory[id] ?? {seeds:0,produce:0,harvested:0,sold:0};
                 for (const key of ['seeds','produce','harvested','sold']) inventory[id][key]=source[key];
@@ -117,7 +133,12 @@ export function createRenewableFarm({ crops, plots, inventory, resources, isUnlo
             return true;
         },
         interact(id) { return interactWithCrop(access(id)?.plot,{plant,water,harvest}); },
-        advance(delta) { if (unlocked()) for (const b of beds.values()) advanceRenewable(b.plot,b.crop,delta); },
+        advance(delta) {
+            if (unlocked()) for (const b of beds.values()) {
+                if (b.crop.renewable) advanceRenewable(b.plot,b.crop,delta);
+                else if (b.plot.cropId===b.crop.id) advanceCrop(b.plot,b.crop.growthSeconds,delta);
+            }
+        },
         getPlot(id) { const b=beds.get(id); return b ? {...b.plot,cropType:b.crop.id} : null; },
         snapshot() { return [...beds.values()].map(b=>({...b.plot,cropType:b.crop.id})); },
         offers() { return Object.values(crops).map(c=>({...c,...inventory[c.id],canBuy:!!quote(c.id,'buy'),canSell:!!quote(c.id,'sell')})); }
