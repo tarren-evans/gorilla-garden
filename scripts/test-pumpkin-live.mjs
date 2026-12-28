@@ -46,7 +46,7 @@ assert.equal(shop.transact('sell','corn',x,z),22);
 assert.equal(state.pumpkinStock('pumpkin').harvested,2);
 assert.match(pumpkinShopMarkup(shop.offers()),/Sell produce: Corn, 22 CamCamCredits/);
 const next=renewableExpansionMarkup(evaluateExpansion(5,{largeCrops:15},350,true,false),false,true);
-assert.match(next,/Chicken Farm/);assert.match(next,/Coming soon/);assert.doesNotMatch(next,/<button/);
+assert.match(next,/Chicken Farm/);assert.match(next,/data-chicken-unlock/);assert.doesNotMatch(next,/data-chicken-unlock disabled/);
 state.developerTick({seeds:true,water:true});assert.equal(state.pumpkinStock('pumpkin').seeds,99);
 assert.equal(state.snapshot().water,5);
 assert.equal(state.pumpkinGameplay.interact(p),'plant');assert.equal(state.pumpkinGameplay.interact(p),'water');

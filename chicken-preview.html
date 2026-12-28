@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gorilla Garden | Chicken Preview</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#e8efd6;color:#304a29}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(10px,2.5vw,28px);min-height:100vh}
+main{max-width:1180px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:clamp(23px,3vw,36px);margin:0;line-height:1.1;letter-spacing:-.02em}
+header a{color:#436b32;font-weight:650;font-size:14px}
+#scene{width:100%;height:clamp(330px,63vh,640px);position:relative;border:2px solid #a5b98c;border-radius:18px;background:#cce4b3;overflow:hidden;touch-action:none}
+#scene canvas{display:block;width:100%;height:100%;outline:none;cursor:grab}
+#scene canvas:active{cursor:grabbing}
+#status{font-size:14px;margin:8px 0;min-height:1.4em;color:#3f6034}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+button,select{font:inherit;font-weight:650;color:#304a29;background:#fff8e5;border:1px solid #acc08e;border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{background:#47763a;color:#fff;border-color:#47763a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #db9b38;outline-offset:2px}
+label{font-weight:600;display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:#47763a;width:102px}
+#info{min-height:48px;border-top:1px solid #c6d3aa;padding-top:10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#who{font-size:20px;color:#304a29}
+#description{color:#51664a}
+@media(max-width:580px){#scene{height:56vh}button,select{padding:10px 11px}.controls{gap:6px}header a{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Chicken Farm</h1><a href="./?dev=1">Return to local game</a></header>
+<div id="scene" role="region" aria-label="Interactive 3D chicken models"></div>
+<p id="status" role="status">Loading the flock...</p>
+<div class="controls" id="residents" aria-label="Choose chicken"><button type="button" data-resident="all" aria-pressed="true">All six</button></div>
+<div class="controls">
+<label>Animation <select id="pose"><option value="idle">Idle</option><option value="walk">Walk</option><option value="peck">Peck</option><option value="rest">Rest</option></select></label>
+<label>Zoom <input id="zoom" type="range" min="0.8" max="1.6" step="0.05" value="1"></label>
+<button type="button" id="reset">Reset view</button>
+</div>
+<div id="info"><strong id="who">The whole flock</strong><span id="description">Choose a name to inspect that chicken individually.</span></div>
+</main>
+<script type="module" src="./src/dev/chicken-preview.js"></script>
+</body>
+</html>

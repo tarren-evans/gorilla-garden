@@ -1,3 +1,4 @@
+import { chickenShopMarkup } from './chicken-shop.js';
 import { orchardShopMarkup } from './orchard-shop.js';
 import { pumpkinShopMarkup } from './pumpkin-shop.js';
 import { berryShopMarkup } from "./berry-shop.js";
@@ -10,13 +11,13 @@ import {
     getProduceSaleValue
 } from '../gameplay/economy.js';
 
-// Crop shops show ownership and the next milestone; Farm 06 remains informational.
-export function renewableExpansionMarkup(status,orchardMode=false,pumpkinMode=false) {
+// Crop shops show ownership and the next milestone; Farm 07 remains informational.
+export function renewableExpansionMarkup(status,orchardMode=false,pumpkinMode=false,chickenMode=false) {
     const objective=status.objectives[0];
-    const title=pumpkinMode?'Next Farm: Chicken Farm':orchardMode?'Next Farm: Pumpkin Patch':'Next Farm: Fruit Orchard';
+    const title=chickenMode?'Next Farm: Duck Pond':pumpkinMode?'Next Farm: Chicken Farm':orchardMode?'Next Farm: Pumpkin Patch':'Next Farm: Fruit Orchard';
     const complete=status.alreadyUnlocked;
-    const message=pumpkinMode?'Coming soon':complete?(orchardMode?'Pumpkin Patch is open!':'Fruit Orchard is open!'):status.eligible?'Ready to unlock!':'Keep growing and selling!';
-    const button=pumpkinMode?'':`<button type="button" ${orchardMode?'data-pumpkin-unlock':'data-orchard-unlock'} ${status.eligible&&!complete?'':'disabled'}>${complete?'Already Unlocked':`Unlock for ${status.cost} Coins`}</button>`;
+    const message=chickenMode?'Coming soon':complete?(pumpkinMode?'Chicken Farm is open!':orchardMode?'Pumpkin Patch is open!':'Fruit Orchard is open!'):status.eligible?'Ready to unlock!':'Keep growing and selling!';
+    const button=chickenMode?'':`<button type="button" ${pumpkinMode?'data-chicken-unlock':orchardMode?'data-pumpkin-unlock':'data-orchard-unlock'} ${status.eligible&&!complete?'':'disabled'}>${complete?'Already Unlocked':`Unlock for ${status.cost} Coins`}</button>`;
     return `<section class="farm-shop-card farm-shop-expansion"><h3>${title}</h3><div class="farm-shop-requirement"><span>${objective.label}: ${Math.min(objective.current,objective.target)}/${objective.target}</span><progress max="${objective.target}" value="${Math.min(objective.current,objective.target)}"></progress></div><div class="farm-shop-requirement"><span>Expansion coins: ${status.coins}/${status.cost}</span><progress max="${status.cost}" value="${Math.min(status.coins,status.cost)}"></progress></div><strong>${message}</strong>${button}</section>`;
 }
 
@@ -29,6 +30,7 @@ export function createFarmShopUI({
     getBerryOffers = () => [], berryNearby = () => false, berryTransact = () => 0,
     getOrchardOffers = () => [], orchardNearby = () => false, orchardTransact = () => 0,
     getPumpkinOffers=()=>[],pumpkinNearby=()=>false,pumpkinTransact=()=>0,
+    getChickenOffers=()=>[], chickenNearby=()=>false, chickenTransact=()=>0,
     seedCapacity,
     onChange,
     onTransaction
@@ -195,7 +197,7 @@ export function createFarmShopUI({
     berryCards.className='farm-shop-grid'; berryCards.hidden=true;
     overlay.querySelector('.farm-shop-grid').after(berryCards);
     const annualGrid=overlay.querySelector('.farm-shop-grid');
-    let berryMode=false, orchardMode=false, pumpkinMode=false, berrySignature='';
+    let berryMode=false, orchardMode=false, pumpkinMode=false, chickenMode=false, berrySignature='';
     let opened = false;
     let previousFocus = null;
 
@@ -213,6 +215,16 @@ export function createFarmShopUI({
         const annualExpansion=annualGrid.querySelector('.farm-shop-expansion');
         annualExpansion.hidden=expansion.farmId>2;
         setText(annualExpansion.querySelector('h3'), expansion.nextFarmId===3?'Next Farm: Berry Garden':'Next Farm: Vegetable Patch');
+        if (chickenMode) {
+            setText(elements.coins,String(inventory.coins));
+            const offers=getChickenOffers(),stock=state.chickenStock(),next=getExpansion(6);
+            const signature=JSON.stringify([offers,stock,next]);
+            if(signature!==berrySignature){
+                berryCards.innerHTML=chickenShopMarkup(offers,stock)+renewableExpansionMarkup(next,false,false,true);
+                berrySignature=signature;
+            }
+            return;
+        }
         if (berryMode) {
             setText(elements.coins,String(inventory.coins));
             const offers=pumpkinMode?getPumpkinOffers():orchardMode?getOrchardOffers():getBerryOffers();
@@ -332,10 +344,10 @@ export function createFarmShopUI({
     }
 
     function open(mode) {
-        if (opened || (mode==='berry' && !berryNearby()) || (mode==='orchard' && !orchardNearby()) || (mode==='pumpkin' && !pumpkinNearby())) return false;
-        pumpkinMode=mode==='pumpkin'; orchardMode=mode==='orchard'; berryMode=mode==='berry'||orchardMode||pumpkinMode; berryCards.hidden=!berryMode; annualGrid.hidden=berryMode;
-        overlay.querySelector('.farm-shop-heading h2').textContent=pumpkinMode?'Pumpkin Shop':orchardMode?'Fruit Stand':berryMode?'Berry Shop':'Farm Shop';
-        overlay.querySelector('.farm-shop-heading small').textContent=pumpkinMode?'PUMPKIN PATCH':orchardMode?'FRUIT ORCHARD':berryMode?'BERRY GARDEN':'MY FIRST GARDEN';
+        if (opened || (mode==='berry' && !berryNearby()) || (mode==='orchard' && !orchardNearby()) || (mode==='pumpkin' && !pumpkinNearby()) || (mode==='chicken' && !chickenNearby())) return false;
+        chickenMode=mode==='chicken'; pumpkinMode=mode==='pumpkin'; orchardMode=mode==='orchard'; berryMode=mode==='berry'||orchardMode||pumpkinMode||chickenMode; berryCards.hidden=!berryMode; annualGrid.hidden=berryMode;
+        overlay.querySelector('.farm-shop-heading h2').textContent=chickenMode?'Chicken Shop':pumpkinMode?'Pumpkin Shop':orchardMode?'Fruit Stand':berryMode?'Berry Shop':'Farm Shop';
+        overlay.querySelector('.farm-shop-heading small').textContent=chickenMode?'CHICKEN FARM':pumpkinMode?'PUMPKIN PATCH':orchardMode?'FRUIT ORCHARD':berryMode?'BERRY GARDEN':'MY FIRST GARDEN';
         for(const id of ['seeds','carrots','golden-carrots']) elements[id].parentElement.hidden=berryMode;
         berrySignature='';
 
@@ -452,12 +464,19 @@ export function createFarmShopUI({
     }
 
     berryCards.addEventListener('click',event=>{
-        const expand=event.target.closest('button[data-orchard-unlock],button[data-pumpkin-unlock]');
+        if(chickenMode){
+            const button=event.target.closest('button[data-chicken-action][data-quantity]');
+            if(!opened||document.hidden||!button||button.disabled||!chickenNearby())return;
+            const result=chickenTransact(button.dataset.chickenAction,Number(button.dataset.quantity));
+            setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
+            refresh();if(result)onTransaction();return;
+        }
+        const expand=event.target.closest('button[data-orchard-unlock],button[data-pumpkin-unlock],button[data-chicken-unlock]');
         if (expand) {
-            const toPumpkin=expand.hasAttribute('data-pumpkin-unlock'),from=toPumpkin?4:3;
-            if (!opened || !berryMode || pumpkinMode || toPumpkin!==orchardMode || document.hidden || expand.disabled || !(toPumpkin?orchardNearby():berryNearby()) || !getExpansion(from).eligible) return;
+            const toChicken=expand.hasAttribute('data-chicken-unlock'),toPumpkin=expand.hasAttribute('data-pumpkin-unlock'),from=toChicken?5:toPumpkin?4:3;
+            if (!opened || !berryMode || toChicken!==pumpkinMode || toPumpkin!==orchardMode || document.hidden || expand.disabled || !(toChicken?pumpkinNearby():toPumpkin?orchardNearby():berryNearby()) || !getExpansion(from).eligible) return;
             const changed=onExpand(from);
-            setText(elements.feedback,changed?(toPumpkin?'Pumpkin Patch unlocked!':'Fruit Orchard unlocked!'):'Purchase could not be saved. Try again.');
+            setText(elements.feedback,changed?(toChicken?'Chicken Farm unlocked!':toPumpkin?'Pumpkin Patch unlocked!':'Fruit Orchard unlocked!'):'Purchase could not be saved. Try again.');
             refresh(); if(changed)onTransaction();
             return;
         }

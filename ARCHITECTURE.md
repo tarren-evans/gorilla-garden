@@ -112,3 +112,12 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Shared resources, lifetime discoveries and normal ownership-gated save persistence; legacy and offline restore, save-before-commit and locked-save rejection covered by automated tests. Developer infinite seeds fill capacity and prevent purchasing until disabled.
 - Steps 22.1-22.5 accepted; manual developer gameplay confirmed repeat harvest and replanting with infinite seeds disabled. Step 22.5: 45/45 regression files passed. Normal Adventure progression and persistence covered by automation; manual normal-mode PWA acceptance remains a separate check.
 - Release promotion changes metadata and this continuity record only. Next planned farm: Farm 06 Chicken Farm; six individually modeled family chickens. Unlock requirement of 15 large crops and 350 CamCamCredits remains informational until implemented.
+
+## Batch 24 accepted Chicken Farm checkpoint (2026-12-27)
+- Release v0.0.7 CHICKEN FARM. Starting baseline: v0.0.6 PUMPKIN HARVEST, 0142f777d318abfe134f5d82ca75fa72a01f2b49.
+- Six playable farms. Farm 06 houses Becki, Barb, Pecker, Ryder, HeiHei and Wynonna as permanent named residents, with unique photo-inspired plumage and silhouettes. Six nests, coop, feed shop, feeder, shared water trough, four-sided refill access, roaming, occasional worm foraging and floating care hearts.
+- Farm 06 unlock: 15 lifetime large crops and 350 CamCamCredits at Pumpkin Shop. Chicken care: 5 credits per feed, one feed and one water per care, 60 seconds per egg, 12 credits per egg sale, 99 feed capacity. Worms and hearts are visual only; birds cannot die, be sold or replaced.
+- Shared animal-care adapter, common ledger, egg collection discovery, strict ownership-gated snapshots, offline growth, legacy compatibility and save-before-world-commit purchase rollback. Developer sandbox stays in memory only.
+- Steps 24.1 through 24.5 accepted; user confirmed manual gameplay and visuals. Step 24.5: 57/57 regression scripts passed. Farm 07 Duck Pond remains locked; next milestone is 20 lifetime eggs and 450 credits.
+- Deferred unified walkway refinement: interior gravel texture scale/stretch, Farm 05 to Farm 06 visual path mismatch, and optional consistent interior walkways across Farms 01-06. Preserve all bridge openings, obstruction clearance and existing locomotion; avoid gravel beneath props.
+- Promote metadata and this continuity checkpoint only; keep existing saves, approved chicken models, care effects and gameplay unchanged. Next farm: Duck Pond.

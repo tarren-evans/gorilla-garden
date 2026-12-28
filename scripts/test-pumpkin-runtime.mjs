@@ -31,7 +31,7 @@ for(const [from,to] of [[100.5,109.5],[109.5,100.5]]){
     const pos=preview.navigation.move(from,0,to-from,0);
     assert.ok(Math.abs(pos.x-to)<.01,'bidirectional traverse '+from);
 }
-assert.equal(preview.prepareExpansion(6),null);
+assert.ok(preview.prepareExpansion(6));
 assert.equal(preview.getFarmStatus(6).unlocked,false);
 assert.equal(preview.navigation.isBlocked(120,15),true);
 assert.equal(normal.getLoadedFarm(5),null);
@@ -42,4 +42,4 @@ assert.equal(resolveDeveloperMode({hostname:'127.0.0.1',search:'?dev=1'},false),
 assert.equal(resolveDeveloperMode({hostname:'example.com',search:'?dev=1'},true),false);
 const storage=createMemoryStorage(),other=createMemoryStorage();
 storage.setItem('preview','5');assert.equal(other.getItem('preview'),null);
-console.log('Pumpkin runtime: normal owned activation, delayed gate activation, bidirectional traversal, solid beds, Farm 06 closed and sandbox isolation PASS');
+console.log('Pumpkin runtime: normal owned activation, delayed gate activation, bidirectional traversal, solid beds, Farm 06 locked until purchase and sandbox isolation PASS');

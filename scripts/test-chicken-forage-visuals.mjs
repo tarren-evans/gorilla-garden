@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createChickenFarm } from '../src/world/chicken-farm.js';
+const farm=createChickenFarm(new THREE.Scene()),other=createChickenFarm(new THREE.Scene());
+assert.equal(farm.worms.size,6);
+const w=farm.worms.get('becki'),r=farm.residents.get('becki');
+assert.equal(w.segments.length,7);
+assert.equal(w.group.visible,false);
+for(let i=0;i<25;i++)farm.updateChickenVisuals(.25);
+assert.equal(w.group.visible,true);
+assert.ok(Math.abs(w.group.position.y-.155)<1e-8);
+assert.equal(other.worms.get('becki').group.visible,false);
+for(let i=0;i<8;i++)farm.updateChickenVisuals(.25);
+farm.updateChickenVisuals(.085); // 8.335 seconds, first pickup
+assert.equal(w.group.visible,true);
+const beak=r.model.root.getObjectByName('beak-upper');
+const point=beak.localToWorld(new THREE.Vector3(0,.5,0));
+const wormPoint=w.group.getWorldPosition(new THREE.Vector3());
+assert.ok(point.distanceTo(wormPoint)<1e-5,'Worm must follow animated beak');
+assert.ok(wormPoint.y<.65,'Peck must lower beak toward ground');
+farm.updateChickenVisuals(.25);farm.updateChickenVisuals(.25);
+assert.equal(w.group.visible,false);
+assert.equal(farm.residents.size,6);
+assert.ok([...farm.nests.values()].every(n=>!n.egg.visible));
+console.log('Chicken forage visuals: segmented worm, ground appearance, animated beak pickup, disappearance and independent instances PASS');

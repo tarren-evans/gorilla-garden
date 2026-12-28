@@ -1,3 +1,7 @@
+import { chickenWaterTargets } from '../world/chicken-yard.js';
+import { CHICKEN_RESIDENTS, CHICKEN_CARE, getChickenResident } from '../data/chicken-residents.js';
+import { createAnimalCare, validateAnimalSave } from './animal-care.js';
+import { createChickenShopServices } from '../ui/chicken-shop.js';
 import { orchardFarmLayout } from '../world/orchard-layout.js';
 import { ORCHARD_CROP_DEFINITIONS } from '../data/orchard-crops.js';
 import { createRenewableFarm, validateRenewableSave, createCropFarm, validateCropFarmSave } from './renewable-farm.js';
@@ -99,11 +103,16 @@ export function validatePumpkinSave(data,unlocked=false){
     return validateCropFarmSave(data,{crops:PUMPKIN_CROP_DEFINITIONS,plots:pumpkinFarmLayout().plots,unlocked,seedCapacity:FARMING_SETTINGS.seedCapacity});
 }
 
+export function validateChickenSave(data,unlocked=false){
+    return validateAnimalSave(data,{residents:CHICKEN_RESIDENTS,settings:CHICKEN_CARE,unlocked});
+}
+
 // Shared validator used by the actual Adventure store and the regression suite.
 export function validateAdventureFarming(data,plotIds,missionTarget=3,testExpansion=false){
     const owned=data?.unlockedFarms,farming=data?.farming;
     if(!Array.isArray(owned)||!farming||!owned.length||!owned.every((id,i)=>id===i+1))return false;
-    return (testExpansion ? owned.length===2 : owned.length<=5) &&
+    return (testExpansion ? owned.length===2 : owned.length<=6) &&
+        validateChickenSave(farming.chicken,owned.includes(6)) &&
         validatePumpkinSave(farming.pumpkin,owned.includes(5)) &&
         validateOrchardSave(farming.orchard,owned.includes(4)) &&
         validateBerrySave(farming.berries,owned.includes(3)) &&
@@ -206,7 +215,8 @@ export function createFarmingState(
     developer = false,
     isBerryUnlocked = () => false,
     isOrchardUnlocked = () => false,
-    isPumpkinUnlocked = () => false
+    isPumpkinUnlocked = () => false,
+    isChickenUnlocked = () => false
 ) {
     const plots = new Map();
 
@@ -271,6 +281,13 @@ export function createFarmingState(
     const pumpkinGameplay=createCropFarm({crops:PUMPKIN_CROP_DEFINITIONS,plots:pumpkinFarmLayout().plots,inventory:pumpkinInventory,resources:berryResources,isUnlocked:pumpkinActive,seedCapacity:FARMING_SETTINGS.seedCapacity});
     const pumpkinStock=id=>Object.hasOwn(pumpkinInventory,id)?{...pumpkinInventory[id]}:null;
     const pumpkinCounts=()=>Object.fromEntries(Object.entries(pumpkinInventory).map(([id,v])=>['crop:'+id,v.harvested]));
+    // Farm 06 uses the same ownership gate and resource ledger as the other farms.
+    const chickenActive=()=>isChickenUnlocked()===true;
+    const chickenInventory={feed:0,produce:0,collected:0,sold:0};
+    const chickenGameplay=createAnimalCare({residents:CHICKEN_RESIDENTS,settings:CHICKEN_CARE,
+        inventory:chickenInventory,resources:berryResources,isUnlocked:chickenActive});
+    const chickenStock=()=>({...chickenInventory});
+    const chickenCounts=()=>({'animal:egg':chickenInventory.collected});
     function vegetableSnapshot() {
         return {
             inventory: Object.fromEntries(Object.entries(vegetables).map(([id, v]) => [id, { ...v }])),
@@ -361,10 +378,11 @@ export function createFarmingState(
         return plot ? { ...plot } : null;
     }
 
-    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive()}={}) {
+    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive(),chickenUnlocked=chickenActive()}={}) {
 
         return {
             inventory: snapshot(),
+            ...(chickenUnlocked?{chicken:chickenGameplay.snapshot()}:{}),
             ...(pumpkinUnlocked?{pumpkin:{inventory:Object.fromEntries(Object.entries(pumpkinInventory).map(([id,v])=>[id,{...v}])),plots:pumpkinGameplay.snapshot()}}:{}),
             ...(orchardUnlocked ? {orchard:{inventory:Object.fromEntries(Object.entries(orchardInventory).map(([id,v])=>[id,{...v}])),plots:orchardGameplay.snapshot()}} : {}),
             ...(isBerryUnlocked() ? {berries:{inventory:Object.fromEntries(Object.entries(berryResources.berries).map(([id,v])=>[id,{...v}])),plots:berryGameplay.snapshot()}} : {}),
@@ -377,6 +395,7 @@ export function createFarmingState(
     }
 
     function restoreSave(data, offlineSeconds = 0) {
+        if(!validateChickenSave(data?.chicken,chickenActive()))return false;
         if(!validatePumpkinSave(data?.pumpkin,pumpkinActive()))return false;
         if (!validateOrchardSave(data?.orchard,orchardActive())) return false;
         if (!validateBerrySave(data?.berries,isBerryUnlocked())) return false;
@@ -422,6 +441,7 @@ export function createFarmingState(
         berryGameplay.restore(data.berries?.plots ?? berryFarmLayout().plots.map(p=>({id:p.id,cropId:null,stage:"empty",elapsed:0,established:false})));
         if (!orchardGameplay.restore(data.orchard)) return false;
         if (!pumpkinGameplay.restore(data.pumpkin)) return false;
+        if (!chickenGameplay.restore(data.chicken)) return false;
         update(normalizeOfflineSeconds(offlineSeconds));
 
         return true;
@@ -495,6 +515,7 @@ export function createFarmingState(
         berryGameplay.advance(delta);
         orchardGameplay.advance(delta);
         pumpkinGameplay.advance(delta);
+        chickenGameplay.advance(delta);
         for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
         for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
     }
@@ -542,6 +563,7 @@ export function createFarmingState(
         berryGameplay, enableBerryPreview, berryStock, berryEconomy, berryCounts,
         orchardGameplay, orchardStock, orchardCounts,
         pumpkinGameplay, pumpkinStock, pumpkinCounts,
+        chickenGameplay, chickenStock, chickenCounts,
         vegetableSnapshot,
         buyVegetableSeeds,
         sellVegetables,
@@ -606,7 +628,8 @@ export function createFarmingSystem({
         developer,
         () => world.getFarmStatus(3).unlocked,
         () => !!world.getLoadedFarm(4) && world.getFarmStatus(4).unlocked,
-        () => !!world.getLoadedFarm(5) && world.getFarmStatus(5).unlocked
+        () => !!world.getLoadedFarm(5) && world.getFarmStatus(5).unlocked,
+        () => !!world.getLoadedFarm(6) && world.getFarmStatus(6).unlocked
     );
 
 
@@ -684,6 +707,21 @@ export function createFarmingSystem({
             {type:'pumpkin-water',id:'pumpkin-water',x:tile.x+level.stations.water.x,z:tile.z+level.stations.water.z+2,range:FARMING_SETTINGS.stationRange});
     }
     attachPumpkinFarm();
+    let chickenFarm=null;
+    const chickenActive=()=>!!chickenFarm&&world.getFarmStatus(6).unlocked===true;
+    const chickenServices=createChickenShopServices(state.chickenGameplay,()=>chickenFarm,chickenActive);
+    function attachChickenFarm(){
+        if(chickenFarm||!world.getLoadedFarm(6)||!world.getFarmStatus(6).unlocked)return;
+        chickenFarm=world.getLoadedFarm(6);
+        const {tile,layout}=chickenFarm;
+        for(const [id,p] of Object.entries(layout.approaches)){
+            if(id==='water')continue;
+            targets.push({type:'chicken-'+id,id:'chicken-'+id,x:tile.x+p.x,z:tile.z+p.z,range:FARMING_SETTINGS.stationRange});
+        }
+        targets.push(...chickenWaterTargets(layout,FARMING_SETTINGS.stationRange));
+    }
+    attachChickenFarm();
+    function chickenTarget(stage){return state.chickenGameplay.getResidents().find(r=>r.stage===stage)??null;}
     const soilMaterial = getGardenMaterial(0x50321e, 'wetSoil');
 
     const leafMaterial = getGardenMaterial(0x43a83e, 'leaf');
@@ -794,6 +832,7 @@ export function createFarmingSystem({
         ['farm-seeds', 'carrotSeed'], ['farm-water', 'water'],
         ['farm-carrots', 'carrot'], ['farm-golden-carrots', 'goldenCarrot'],
         ...getFarmCrops(2).concat(Object.values(BERRY_CROP_DEFINITIONS), Object.values(ORCHARD_CROP_DEFINITIONS), Object.values(PUMPKIN_CROP_DEFINITIONS)).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
+        ,['farm-chicken-feed','chickenFeed'],['farm-eggs','egg']
     ];
     hud.innerHTML = `
         <div class="farming-inventory">
@@ -824,14 +863,18 @@ export function createFarmingSystem({
 
     const missionProgress = app.querySelector('.mission-progress');
     const missionDescription = app.querySelector('.mission-description');
+    const missionTitle = app.querySelector('.mission-title');
     const coinBadge = app.querySelector('.level-badge');
     const creditCount = coinBadge.querySelector('.credit-count');
 
     function expansionStatus(farmId = null) {
         const inventory = state.snapshot();
+        if(farmId===6 || (farmId===null && world.getFarmStatus(6).unlocked)){
+            return evaluateExpansion(6,{eggs:state.chickenStock().collected},inventory.coins,world.getFarmStatus(6).unlocked,false);
+        }
         if(farmId===5 || (farmId===null && world.getFarmStatus(5).unlocked)){
             const largeCrops=Object.values(state.pumpkinCounts()).reduce((a,b)=>a+b,0);
-            return evaluateExpansion(5,{largeCrops},inventory.coins,world.getFarmStatus(5).unlocked,false);
+            return evaluateExpansion(5,{largeCrops},inventory.coins,world.getFarmStatus(5).unlocked,world.getFarmStatus(6).unlocked);
         }
         if (farmId===4 || (farmId===null && world.getFarmStatus(4).unlocked)) {
             const fruit=Object.values(state.orchardCounts()).reduce((sum,v)=>sum+v,0);
@@ -861,11 +904,11 @@ export function createFarmingSystem({
         getExpansion: expansionStatus,
         onExpand(farmId=null) {
             const status = expansionStatus(farmId);
-            if (farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
+            if (farmId===5 ? !pumpkinServices.nearby(player.position.x,player.position.z) : farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
             if (!status.eligible || !onExpansionPurchase(status, state)) return false;
             shopUI.close();
             effects.celebrate(player.position.x, player.position.z);
-            notify(`New Farm Unlocked! ${status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
+            notify(`New Farm Unlocked! ${status.nextFarmId===6?'Chicken Farm':status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
             refresh();
             return true;
         },
@@ -878,6 +921,9 @@ export function createFarmingSystem({
         getPumpkinOffers:()=>pumpkinServices.offers(),
         pumpkinNearby:()=>pumpkinServices.nearby(player.position.x,player.position.z),
         pumpkinTransact:(action,id)=>pumpkinServices.transact(action,id,player.position.x,player.position.z),
+        getChickenOffers:()=>chickenServices.offers(),
+        chickenNearby:()=>chickenServices.nearby(player.position.x,player.position.z),
+        chickenTransact:(action,quantity)=>chickenServices.transact(action,quantity,player.position.x,player.position.z),
         getVegetables: () => vegetableFarm ? state.vegetableSnapshot().inventory : null,
         seedCapacity: FARMING_SETTINGS.seedCapacity,
         onChange(open) {
@@ -905,8 +951,16 @@ export function createFarmingSystem({
     }
 
     function currentTarget() {
+        // Birds roam: use their current positions, not their initial site coordinates.
+        // Station actions take priority if a bird wanders near a service counter.
+        const staticTarget=findInteraction(targets,player.position.x,player.position.z);
+        if(staticTarget?.type.startsWith('chicken-'))return chickenActive()?staticTarget:null;
+        const birds=chickenActive()?[...chickenFarm.residents.values()].map(r=>({
+            type:'chicken-care',id:r.site.id,x:chickenFarm.tile.x+r.group.position.x,
+            z:chickenFarm.tile.z+r.group.position.z,range:1.8
+        })):[];
         return findInteraction(
-            targets,
+            [...targets,...birds],
             player.position.x,
             player.position.z
         );
@@ -916,13 +970,29 @@ export function createFarmingSystem({
         if (!target) {
             return {
                 label: 'Explore',
-                hint: 'Walk near a garden plot or station.',
+                hint: chickenActive()?'Walk near a chicken, garden plot or station.':'Walk near a garden plot or station.',
                 enabled: false
             };
         }
 
         const inventory = state.snapshot();
 
+        if(target.type.startsWith('chicken-')){
+            if(!chickenActive())return {label:'Explore',hint:'Chicken Farm is locked.',enabled:false};
+            if(target.type==='chicken-shop')return {label:'Open Chicken Shop',hint:'Buy feed and sell eggs.',enabled:chickenServices.nearby(player.position.x,player.position.z)};
+            if(target.type==='chicken-water')return {label:'Refill Water',hint:'Free water refill.',enabled:inventory.water<FARMING_SETTINGS.waterCapacity};
+            if(target.type==='chicken-nests'){
+                const ready=chickenTarget('ready');
+                return {label:ready?'Collect '+getChickenResident(ready.id).name+"'s Egg":'Check Nests',hint:ready?'An egg is ready!':'No eggs ready yet. Care for your chickens!',enabled:!!ready};
+            }
+            const r=target.type==='chicken-care'?state.chickenGameplay.getResident(target.id):chickenTarget('waiting');
+            if(!r)return {label:'Flock is cared for',hint:'Wait for eggs at the coop.',enabled:false};
+            const name=getChickenResident(r.id).name;
+            if(r.stage==='ready')return {label:name+"'s Egg is ready",hint:'Collect it at the coop.',enabled:false};
+            if(r.stage==='growing')return {label:name+' is cared for',hint:'Egg ready in '+Math.ceil(CHICKEN_CARE.cycleSeconds-r.elapsed)+'s',enabled:false};
+            const stock=state.chickenStock();
+            return {label:'Care for '+name,hint:stock.feed<1?'Buy chicken feed at the shop.':inventory.water<1?'Refill your watering can.':'Uses 1 feed and 1 water.',enabled:stock.feed>=CHICKEN_CARE.feedPerCycle&&inventory.water>=CHICKEN_CARE.waterPerCycle};
+        }
         if(target.type==='pumpkin-shop')return {label:'Open Pumpkin Shop',hint:'Buy seeds and sell crops.',enabled:pumpkinServices.nearby(player.position.x,player.position.z)};
         if(target.type==='pumpkin-water')return {label:'Refill Water',hint:'Free water refill.',enabled:!!pumpkinFarm && inventory.water<FARMING_SETTINGS.waterCapacity};
         if(target.type==='pumpkin-plot'){
@@ -1152,7 +1222,18 @@ export function createFarmingSystem({
                 updateInventoryItem('farm-'+crop.id+'-produce',stock.produce);
             }
             setText(missionDescription,'Pumpkin Patch is open!');
-            setText(missionProgress,'Large crops: '+Object.values(state.pumpkinCounts()).reduce((a,b)=>a+b,0)+'/15 | Coins: '+inventory.coins+'/350 | Farm 06 coming soon');
+            setText(missionProgress,'Large crops: '+Object.values(state.pumpkinCounts()).reduce((a,b)=>a+b,0)+'/15 | Coins: '+inventory.coins+'/350');
+        }
+        attachChickenFarm();
+        const chickenOpen=chickenActive(),chickenStock=state.chickenStock();
+        updateInventoryItem('farm-chicken-feed',chickenStock.feed,chickenOpen);
+        updateInventoryItem('farm-eggs',chickenStock.produce,chickenOpen);
+        if(chickenOpen){
+            const flock=state.chickenGameplay.getResidents();
+            for(const r of flock)chickenFarm.setNestReady(r.id,r.stage==='ready');
+            if(missionTitle)setText(missionTitle,'Chicken Farm');
+            setText(missionDescription,'Care for your six chickens!');
+            setText(missionProgress,'Cared for: '+flock.filter(r=>r.stage!=='waiting').length+'/6 | Eggs ready: '+flock.filter(r=>r.stage==='ready').length+' | Eggs: '+chickenStock.collected+'/20 | Duck Pond coming soon');
         }
         const action = describe(currentTarget());
 
@@ -1183,6 +1264,27 @@ export function createFarmingSystem({
             return false;
         }
 
+        if(target.type.startsWith('chicken-')){
+            if(!chickenActive())return false;
+            if(target.type==='chicken-shop')return shopUI.open('chicken');
+            if(target.type==='chicken-water'){
+                if(!state.refillWater())return false;
+                notify('Watering can filled!');
+            }else if(target.type==='chicken-nests'){
+                const r=chickenTarget('ready');
+                const first=state.chickenStock().collected===0;
+                if(!r||!state.chickenGameplay.collect(r.id))return false;
+                if(first)onDiscovery({key:'animal:egg',id:'egg'});
+                notify(getChickenResident(r.id).name+"'s egg collected!");
+                onHarvest({id:'egg',quantity:CHICKEN_CARE.yieldPerCycle,discovery:first,completed:false});
+            }else{
+                const r=target.type==='chicken-care'?state.chickenGameplay.getResident(target.id):chickenTarget('waiting');
+                if(!r||!state.chickenGameplay.care(r.id))return false;
+                chickenFarm.showCareHearts(r.id);
+                notify(getChickenResident(r.id).name+' has food and water!');
+            }
+            refresh();onProgressChange();return true;
+        }
         if(target.type==='pumpkin-shop')return shopUI.open('pumpkin');
         if(target.type==='pumpkin-water'||target.type==='pumpkin-plot'){
             if(!pumpkinFarm||!world.getFarmStatus(5).unlocked)return false;

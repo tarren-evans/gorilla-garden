@@ -23,6 +23,7 @@ import { createExpansionGate } from './gate.js';
 import { createBerryFarm } from './berry-farm.js';
 import { createOrchardFarm } from './orchard-farm.js';
 import { createPumpkinFarm } from './pumpkin-farm.js';
+import { createChickenFarm } from './chicken-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -47,7 +48,9 @@ export function createWorldRuntime(scene, options = {}) {
 
     const orchardPreview = options.testExpansion !== true;
     const pumpkinEnabled = orchardPreview;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled);
+    // Farm 06 may be prepared only after Farm 05 exists; the caller owns progression and payment.
+    const chickenPreview = options.testExpansion !== true;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -121,7 +124,7 @@ export function createWorldRuntime(scene, options = {}) {
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):createPumpkinFarm(staging);
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):createChickenFarm(staging);
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         return {staging,farm,path,id};
     }
@@ -133,6 +136,7 @@ export function createWorldRuntime(scene, options = {}) {
         if(id===2) { addLink(2,3,terrainRoot); expansion=Object.freeze({secondFarm:farm,path}); }
         if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
         if(id===4 && pumpkinEnabled) addLink(4,5,terrainRoot);
+        if(id===5 && chickenPreview) addLink(5,6,terrainRoot);
         links.get(id).access.sync(animate);
         update(0);
         return true;
@@ -144,6 +148,9 @@ export function createWorldRuntime(scene, options = {}) {
             if(!link.active && link.access.canTraverse()) {link.active=true;changed=true;}
         }
         if(changed) rebuildNavigation();
+        // Animate the flock only while the player is on the farm.
+        const birdFarm=loadedFarms.get(6);
+        if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
     }
     if(options.testExpansion===true) commitExpansion(prepareExpansion(),false);
 

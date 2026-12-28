@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGarden } from './garden.js';
+import { farmFenceOpenings } from './fence-layout.js';
 import { getGardenMaterial } from './materials.js';
 import { pumpkinFarmLayout } from './pumpkin-layout.js';
 import { preparePumpkinBed } from './pumpkin-bed.js';
@@ -58,9 +59,9 @@ function createWaterStation(parent,station){
     return group;
 }
 
-export function createPumpkinFarm(parent){
+export function createPumpkinFarm(parent,{chickenPreview=false}={}){
     const layout=pumpkinFarmLayout(),{tile,definition,level,openings,obstacles}=layout;
-    const garden=createGarden(parent,level,openings);
+    const garden=createGarden(parent,level,chickenPreview===true?farmFenceOpenings(5,[4,6]):openings);
     garden.group.name='Farm 05 - Pumpkin Patch';garden.group.position.set(tile.x,0,tile.z);
     if(garden.plots.length!==layout.plots.length)throw new Error('Pumpkin plot count mismatch');
     const visuals=new Map(),beds=new Map();

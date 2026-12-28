@@ -7,6 +7,8 @@ const pumpkin='<g stroke="#ad591e" stroke-width="2"><ellipse cx="13" cy="28" rx=
 const corn='<path d="M23 5Q37 8 36 24L26 42Q11 44 11 29L18 10Z" fill="#f3c64d" stroke="#b88b27" stroke-width="2"/><path d="M17 13H31M15 19H33M13 25H31M16 31H28M22 9L19 34M28 10L25 32" stroke="#d69e2a" stroke-width="1.6" fill="none"/><path d="M23 44Q5 31 5 13Q13 24 21 26Q21 18 43 13Q39 34 23 44Z" fill="#6aab41" stroke="#3e7835" stroke-width="2"/><path d="M23 43L13 27M23 43L34 26" stroke="#a4ce65" stroke-width="2"/>';
 // Shared, offline-safe vector item art. No external assets or gameplay state.
 const art = Object.freeze({
+    chickenFeed:Object.freeze({label:'Chicken feed',body:'<path d="M14 5H34L32 12Q46 26 39 43H9Q2 26 16 12Z" fill="#d9b27a" stroke="#90643e" stroke-width="2"/><path d="M14 12H34M11 35H37" stroke="#90643e" stroke-width="2"/><g fill="#f5d45a" stroke="#ad8137"><ellipse cx="18" cy="24" rx="3" ry="5" transform="rotate(-25 18 24)"/><ellipse cx="29" cy="24" rx="3" ry="5" transform="rotate(25 29 24)"/><ellipse cx="24" cy="30" rx="3" ry="5"/></g>'}),
+    egg:Object.freeze({label:'Egg',body:'<path d="M24 4C15 4 6 22 6 32C6 48 42 48 42 32C42 22 33 4 24 4Z" fill="#f8e7c4" stroke="#bba27a" stroke-width="2"/><path d="M14 25Q10 33 16 37" stroke="#fff7e4" stroke-width="3" stroke-linecap="round" fill="none"/>'}),
     pumpkin:Object.freeze({label:'Pumpkin',body:pumpkin}), corn:Object.freeze({label:'Corn',body:corn}),
     pumpkinSeed:Object.freeze({label:'Pumpkin seeds',body:packet(pumpkin,'#f4bf77')}), cornSeed:Object.freeze({label:'Corn seeds',body:packet(corn,'#f4de7e')}),
     apple:Object.freeze({label:'Apple',body:apple}), pear:Object.freeze({label:'Pear',body:pear}),
