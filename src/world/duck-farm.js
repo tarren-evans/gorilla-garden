@@ -125,8 +125,8 @@ function makeHearts(parent,id){
         s.name='duck-heart-'+id+'-'+i;s.visible=false;parent.add(s);return s;
     })};
 }
-export function createDuckFarm(parent){
-    const layout=duckFarmLayout(),{tile,definition,level,obstacles}=layout;
+export function createDuckFarm(parent,{rabbitPreview=false}={}){
+    const layout=duckFarmLayout({rabbitPreview}),{tile,definition,level,obstacles}=layout;
     const garden=createGarden(parent,level,{south:0,...layout.openings});
     garden.group.name='Farm 07 - Duck Pond';garden.group.position.set(tile.x,0,tile.z);
     if(garden.plots.length)throw new Error('Duck Pond must not contain planting beds');

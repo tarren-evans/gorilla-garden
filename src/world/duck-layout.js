@@ -6,7 +6,7 @@ import {DUCK_RESIDENTS} from '../data/duck-residents.js';
 
 // North half is reserved for water; south half for living and care stations.
 // Local coordinates; obstacles are world-space, matching the existing navigation contract.
-export function duckFarmLayout(){
+export function duckFarmLayout({rabbitPreview=false}={}){
     const tile=getFarmTile(7),definition=getFarmDefinition(7),base=getLevelConfig(1);
     const pond={x:-.5,z:-4.9,width:11.4,depth:7.2}; // north bank stops before the reserved gate corridor
     const stations={shop:{x:-7.8,z:7},nests:{x:7.7,z:7},feeder:{x:-8.1,z:3},water:{x:8.1,z:3}};
@@ -32,7 +32,7 @@ export function duckFarmLayout(){
     const approaches={shop:{x:-7.8,z:4.9},nests:{x:7.7,z:4.8},feeder:{x:-8.1,z:1.4},water:{x:8.1,z:1.4},shore:{x:-.5,z:.1}};
     // No interior gravel added in this stage. Reserve dry walking and future gate access.
     return {tile,definition,level,pond,pondSections,structures,obstacles,residents,nests,approaches,
-        openings:farmFenceOpenings(7,[6])};
+        openings:farmFenceOpenings(7,rabbitPreview?[6,8]:[6])};
 }
 // Pure animation anchors; actual swimming transitions can be integrated with the farm runtime later.
 export function duckRoute(site,index,seconds,swimming){

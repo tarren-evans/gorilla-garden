@@ -130,3 +130,12 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Step 26.4 manual shelter and gameplay acceptance; release authority requires all 64 regression scripts. No save migration outside the existing runtime.
 - Deferred environment overhaul: natural gravel texture scale, organic edges, continuous bridge-to-path connections, simple deterministic grass tufts and vegetation, consistent farm surfaces. Preserve collision and progression; do not change during farm-by-farm gameplay buildout.
 - Promote metadata and continuity only. Next farm: Rabbit Garden.
+
+## Batch 28 accepted Rabbit Garden checkpoint (2026-12-28)
+- Release v0.0.9 RABBIT GARDEN. Starting baseline: v0.0.8 DUCK POND, 5eb280dcfd7fb2607ee5d490f100a4c936a0eb54.
+- Eight playable farms. Farm 08 has six permanent named rabbits: Clover, Cotton, Pepper, Mocha, Biscuit and Patches. Individual models, stable lop ears, hopping, nibbling, grooming and scheduled hutch rest; four carrot beds and shared Farm 01 carrot artwork.
+- Farm 08 unlock: 25 lifetime duck eggs and 550 CamCamCredits. Rabbit care uses one regular carrot and one water per 60-second cycle; one compost bag per cycle, sale value 24 credits. Ready compost is visible at the hutch and in the HUD; first discovery uses animal:rabbitCompost.
+- Both Farm 07-to-08 and Farm 03-to-08 links activate on normal ownership. Legacy saves, offline cycles, atomic save rollback and developer sandbox isolation remain protected. Farm 09 Sheep Meadow remains locked pending implementation; planned requirements are 20 lifetime carrots, 10 completed rabbit care cycles and 700 credits.
+- Step 28.5 manual acceptance; release authority requires all 76 regression scripts. Permanent resident animals are not sold or replaced.
+- Deferred environment overhaul: natural world-scale gravel texture, organically blended edges, bridge-to-path continuity, deterministic modest grass tufts and vegetation, consistent farm surfaces. Preserve collision and progression; defer until gameplay buildout. Compost fertilizer use can be considered later.
+- Promote metadata and continuity only. Next farm: Sheep Meadow.

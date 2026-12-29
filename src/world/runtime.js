@@ -25,6 +25,7 @@ import { createOrchardFarm } from './orchard-farm.js';
 import { createPumpkinFarm } from './pumpkin-farm.js';
 import { createChickenFarm } from './chicken-farm.js';
 import { createDuckFarm } from './duck-farm.js';
+import { createRabbitFarm } from './rabbit-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -52,7 +53,9 @@ export function createWorldRuntime(scene, options = {}) {
     // Farm 06 may be prepared only after Farm 05 exists; the caller owns progression and payment.
     const chickenPreview = options.testExpansion !== true;
     const duckPreview = orchardPreview;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview);
+    // Normal Adventure supports Farm 08; the isolated vegetable preview does not.
+    const rabbitPreview = orchardPreview;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -99,11 +102,11 @@ export function createWorldRuntime(scene, options = {}) {
     let movementBounds = navigation.bounds;
     let expansion = null;
     const links = new Map();
-    function addLink(from,to,parent) {
+    function addLink(from,to,parent,key=to) {
         const connection=getConnectionBetween(from,to);
         const gate=createExpansionGate(parent,connection);
         const access=createConnectionAccess(connection,state,loadedFarms,gate);
-        links.set(to,{connection,access,active:false});
+        links.set(key,{connection,access,active:false});
     }
     addLink(1,2,terrainRoot);
     const movementBoundsView = Object.freeze({
@@ -119,15 +122,21 @@ export function createWorldRuntime(scene, options = {}) {
     function rebuildNavigation() {
         const active=[...links.values()].filter(l=>l.active).map(l=>l.connection);
         const reachable=new Set([1]);
-        for(const c of active) if(reachable.has(c.from)) reachable.add(c.to);
+        let extended=true;
+        while(extended){
+            const count=reachable.size;
+            for(const c of active){if(reachable.has(c.from))reachable.add(c.to);if(reachable.has(c.to))reachable.add(c.from);}
+            extended=reachable.size!==count;
+        }
         navigation=createWorldNavigation([...loadedFarms.values()].filter(f=>reachable.has(f.id)),active);
         movementBounds=navigation.bounds;
     }
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):createDuckFarm(staging);
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview,rabbitPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):id===7?createDuckFarm(staging,{rabbitPreview}):createRabbitFarm(staging,{berryShortcut:true});
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
+        if(id===8)createFarmPath(staging,getConnectionBetween(3,8));
         return {staging,farm,path,id};
     }
     function commitExpansion(prepared,animate=true) {
@@ -137,10 +146,13 @@ export function createWorldRuntime(scene, options = {}) {
         state.unlock(id); loadedFarms.set(id,farm);
         if(id===2) { addLink(2,3,terrainRoot); expansion=Object.freeze({secondFarm:farm,path}); }
         if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
+        if(id===3 && rabbitPreview) addLink(3,8,terrainRoot,"berry-rabbit");
         if(id===4 && pumpkinEnabled) addLink(4,5,terrainRoot);
         if(id===5 && chickenPreview) addLink(5,6,terrainRoot);
         if(id===6 && duckPreview) addLink(6,7,terrainRoot);
+        if(id===7 && rabbitPreview) addLink(7,8,terrainRoot);
         links.get(id).access.sync(animate);
+        if(id===8)links.get("berry-rabbit").access.sync(animate);
         update(0);
         return true;
     }
@@ -156,6 +168,8 @@ export function createWorldRuntime(scene, options = {}) {
         if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
         const duckFarm=loadedFarms.get(7);
         if(duckFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===7)duckFarm.updateDuckVisuals(delta);
+        const rabbitFarm=loadedFarms.get(8);
+        if(rabbitFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===8)rabbitFarm.updateRabbitVisuals(delta);
     }
     if(options.testExpansion===true) commitExpansion(prepareExpansion(),false);
 

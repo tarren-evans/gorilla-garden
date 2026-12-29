@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {createRabbitCare} from '../src/gameplay/rabbit-care.js';
+import {RABBIT_RESIDENTS,RABBIT_CARE,getRabbitResident} from '../src/data/rabbit-residents.js';
+let open=false;
+const inventory={carrots:3,completed:0},resources={water:2};
+const a=createRabbitCare({inventory,resources,isUnlocked:()=>open}),id=RABBIT_RESIDENTS[0].id;
+assert.equal(a.care(id),false);assert.equal(a.getResidents().length,0);assert.equal(a.advance(60),false);
+open=true;assert.equal(a.getResidents().length,6);assert.equal(a.care(id),true);assert.equal(a.care(id),false);
+assert.deepEqual(inventory,{carrots:2,completed:0});assert.equal(resources.water,1);
+a.advance(RABBIT_CARE.cycleSeconds-1);assert.equal(a.complete(id),false);
+const snapshot=a.snapshot(),b=createRabbitCare({inventory:{carrots:0,completed:0},resources:{water:0},isUnlocked:()=>true});
+assert.equal(b.restore(snapshot),true);assert.equal(b.advance(1000),true);assert.equal(b.complete(id),true);
+assert.equal(a.complete(id),false);assert.equal(inventory.completed,0);
+a.advance(1);assert.equal(a.complete(id),true);assert.equal(a.complete(id),false);assert.equal(inventory.completed,1);
+assert.equal(a.care(id),true);a.advance(60);assert.equal(a.complete(id),true);assert.equal(a.care(id),false);
+assert.equal(inventory.carrots,1);assert.equal(resources.water,0);assert.equal(inventory.completed,2);
+const before=a.snapshot(),invalid=structuredClone(before);invalid.residents[1].id=id;assert.equal(a.restore(invalid),false);assert.deepEqual(a.snapshot(),before);
+open=false;assert.equal(a.restore(before),false);assert.equal(a.complete(id),false);
+for(const r of RABBIT_RESIDENTS){assert.equal(getRabbitResident(r.id),r);assert.ok(r.permanent&&Object.isFrozen(r.appearance));}
+console.log('Rabbit care: carrot and water conservation, gated repeat cycles, offline completion, malformed restore and permanent residents PASS');

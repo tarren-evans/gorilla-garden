@@ -22,7 +22,7 @@ for(const [from,to] of [[109.5,100.5],[100.5,109.5]]){
     const pos=dev.navigation.move(from,30,to-from,0);assert.ok(Math.abs(pos.x-to)<.01,'bidirectional '+from);
 }
 for(const p of Object.values(farm.layout.approaches))assert.equal(dev.navigation.isBlocked(farm.tile.x+p.x,farm.tile.z+p.z),false);
-assert.equal(dev.prepareExpansion(8),null);assert.equal(dev.getFarmStatus(8).unlocked,false);assert.equal(dev.navigation.isBlocked(75,30),true);
+assert.ok(dev.prepareExpansion(8));assert.equal(dev.getFarmStatus(8).unlocked,false);assert.equal(dev.navigation.isBlocked(75,30),true);
 const initial=farm.residents.get('puddle').group.position.toArray();
 dev.player.position.set(120,.1,30);dev.update(.2);assert.deepEqual(farm.residents.get('puddle').group.position.toArray(),initial);
 dev.player.position.set(90,.1,30);dev.update(.2);assert.notDeepEqual(farm.residents.get('puddle').group.position.toArray(),initial);
@@ -30,4 +30,4 @@ assert.equal(normal.getLoadedFarm(7),null);
 unlock(normal,7);assert.equal(normal.getFarmStatus(7).unlocked,true);
 assert.equal(normal.getLoadedFarm(7).residents.size,6);
 const isolated=createWorldRuntime(new THREE.Scene(),{testExpansion:true,duckPreview:true});unlock(isolated,3);assert.equal(isolated.prepareExpansion(4),null);assert.equal(isolated.prepareExpansion(7),null);
-console.log('Duck runtime: normal owned activation, deferred gate, both traversal directions, solid pond, animation suspension, Farm 08 locked and normal isolation PASS');
+console.log('Duck runtime: normal owned activation, deferred gate, both traversal directions, solid pond, animation suspension, Farm 08 prepared but locked until purchase and normal isolation PASS');

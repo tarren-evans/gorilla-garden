@@ -6,10 +6,10 @@ import { farmFenceOpenings } from './fence-layout.js';
 import { createBerryVisual } from './berry-visuals.js';
 
 // Staged construction factory; runtime activation is deliberately separate.
-export function createBerryFarm(parent, {orchardPreview=false} = {}) {
+export function createBerryFarm(parent, {orchardPreview=false,rabbitPreview=false} = {}) {
     const layout = berryFarmLayout();
     const {tile,definition,level,openings,obstacles} = layout;
-    const garden = createGarden(parent,level,orchardPreview === true ? farmFenceOpenings(3,[2,4],{south:0}) : openings);
+    const garden = createGarden(parent,level,orchardPreview === true ? farmFenceOpenings(3,rabbitPreview?[2,4,8]:[2,4],{south:0}) : openings);
     garden.group.name = 'Farm 03 - Berry Garden';
     garden.group.position.set(tile.x,0,tile.z);
     const cache = new Map();

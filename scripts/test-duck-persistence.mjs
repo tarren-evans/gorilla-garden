@@ -27,7 +27,7 @@ for(const [eggs,coins,eligible] of [[19,450,false],[20,449,false],[20,450,true]]
 }
 assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450,true,true),false,false,true),/Already Unlocked/);
 assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,false),false,false,false,true),/Rabbit Garden/);
-assert.doesNotMatch(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,false),false,false,false,true),/<button/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,false),false,false,false,true),/data-rabbit-unlock/);
 assert.equal(state.spendExpansion(450),true);
 let candidate=state.exportSave({duckUnlocked:true});assert.equal(validateDuckSave(candidate.duck,true),true);
 fail=true;assert.equal(store.save(payload(candidate,next)),false);fail=false;

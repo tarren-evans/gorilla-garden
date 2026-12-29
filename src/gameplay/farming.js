@@ -1,3 +1,5 @@
+import {createRabbitGameplay,validateRabbitSave} from './rabbit-gameplay.js';
+import {RABBIT_CARE,getRabbitResident} from '../data/rabbit-residents.js';
 import { DUCK_RESIDENTS, DUCK_CARE, getDuckResident } from '../data/duck-residents.js';
 import { createDuckShopServices } from '../ui/duck-shop.js';
 import { duckStationTargets } from '../world/duck-interactions.js';
@@ -19,10 +21,8 @@ import { createBerryGameplay } from './berry-gameplay.js';
 import { BERRY_CROP_DEFINITIONS } from '../data/berry-crops.js';
 import { getFirstDiscovery, getLegacyCollectionCounts } from '../data/collections.js';
 import { itemIconMarkup, getItemIcon } from '../ui/item-icons.js';
-import * as THREE from 'three';
-import { getGardenMaterial } from '../world/materials.js';
+import {createCarrotVisualFactory} from '../world/carrot-visuals.js';
 import { validCropProgress, normalizeOfflineSeconds } from './crop-persistence.js';
-import { getCropVisualState } from './crop-visual-state.js';
 import { plantCrop, waterCrop, advanceCrop, harvestCrop, interactWithCrop } from './crop-engine.js';
 import { createFarmingEffects } from './effects.js';
 import { getCropDefinition, getCropSeedCost, getCropSaleValue, getFarmCrops } from '../data/crops.js';
@@ -118,7 +118,8 @@ export function validateDuckSave(data,unlocked=false){
 export function validateAdventureFarming(data,plotIds,missionTarget=3,testExpansion=false){
     const owned=data?.unlockedFarms,farming=data?.farming;
     if(!Array.isArray(owned)||!farming||!owned.length||!owned.every((id,i)=>id===i+1))return false;
-    return (testExpansion ? owned.length===2 : owned.length<=7) &&
+    return (testExpansion ? owned.length===2 : owned.length<=8) &&
+        validateRabbitSave(farming.rabbit,owned.includes(8)) &&
         validateDuckSave(farming.duck,owned.includes(7)) &&
         validateChickenSave(farming.chicken,owned.includes(6)) &&
         validatePumpkinSave(farming.pumpkin,owned.includes(5)) &&
@@ -143,6 +144,8 @@ export function validateFarmingSave(
     }
 
     const inventory = data.inventory;
+    if(data.rabbit!==undefined && (!validateRabbitSave(data.rabbit,true)||data.rabbit.harvested>inventory.harvested-inventory.goldenHarvested||!Number.isSafeInteger(data.rabbit.sold*RABBIT_CARE.compostSaleValue)||data.rabbit.sold*RABBIT_CARE.compostSaleValue>inventory.totalEarned))return false;
+    const fed=data.rabbit?.fed??0;
 
     const counters = [
         'seeds', 'water', 'carrots', 'goldenCarrots',
@@ -171,7 +174,7 @@ export function validateFarmingSave(
         inventory.carrots +
             inventory.goldenCarrots +
             inventory.sold +
-            inventory.deposited !== inventory.harvested ||
+            inventory.deposited + fed !== inventory.harvested ||
         ECONOMY_SETTINGS.startingCoins +
             inventory.totalEarned -
             inventory.totalSpent !== inventory.coins
@@ -225,7 +228,8 @@ export function createFarmingState(
     isOrchardUnlocked = () => false,
     isPumpkinUnlocked = () => false,
     isChickenUnlocked = () => false,
-    isDuckUnlocked = () => false
+    isDuckUnlocked = () => false,
+    isRabbitUnlocked = () => false
 ) {
     const plots = new Map();
 
@@ -302,6 +306,17 @@ export function createFarmingState(
     const duckGameplay=createAnimalCare({residents:DUCK_RESIDENTS,settings:DUCK_CARE,inventory:duckInventory,resources:berryResources,isUnlocked:duckActive});
     const duckStock=()=>({...duckInventory});
     const duckCounts=()=>({'animal:duckEgg':duckInventory.collected});
+    const rabbitActive=()=>isRabbitUnlocked()===true;
+    const rabbitResources={
+        get seeds(){return seeds;},set seeds(v){seeds=v;},
+        get water(){return water;},set water(v){water=v;},
+        get carrots(){return carrots;},set carrots(v){carrots=v;},
+        get harvested(){return harvested;},set harvested(v){harvested=v;},
+        get coins(){return coins;},set coins(v){coins=v;},
+        get totalEarned(){return totalEarned;},set totalEarned(v){totalEarned=v;}
+    };
+    const rabbitGameplay=createRabbitGameplay({resources:rabbitResources,isUnlocked:rabbitActive});
+    const rabbitCounts=()=>({'animal:rabbitCompost':rabbitGameplay.stock().completed});
     function vegetableSnapshot() {
         return {
             inventory: Object.fromEntries(Object.entries(vegetables).map(([id, v]) => [id, { ...v }])),
@@ -392,10 +407,11 @@ export function createFarmingState(
         return plot ? { ...plot } : null;
     }
 
-    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive(),chickenUnlocked=chickenActive(),duckUnlocked=duckActive()}={}) {
+    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive(),chickenUnlocked=chickenActive(),duckUnlocked=duckActive(),rabbitUnlocked=rabbitActive()}={}) {
 
         return {
             inventory: snapshot(),
+            ...(rabbitUnlocked?{rabbit:rabbitGameplay.snapshot()}:{}),
             ...(duckUnlocked?{duck:duckGameplay.snapshot()}:{}),
             ...(chickenUnlocked?{chicken:chickenGameplay.snapshot()}:{}),
             ...(pumpkinUnlocked?{pumpkin:{inventory:Object.fromEntries(Object.entries(pumpkinInventory).map(([id,v])=>[id,{...v}])),plots:pumpkinGameplay.snapshot()}}:{}),
@@ -410,6 +426,7 @@ export function createFarmingState(
     }
 
     function restoreSave(data, offlineSeconds = 0) {
+        if(!validateRabbitSave(data?.rabbit,rabbitActive()))return false;
         if(!validateDuckSave(data?.duck,duckActive()))return false;
         if(!validateChickenSave(data?.chicken,chickenActive()))return false;
         if(!validatePumpkinSave(data?.pumpkin,pumpkinActive()))return false;
@@ -459,6 +476,7 @@ export function createFarmingState(
         if (!pumpkinGameplay.restore(data.pumpkin)) return false;
         if (!chickenGameplay.restore(data.chicken)) return false;
         if (!duckGameplay.restore(data.duck)) return false;
+        if (!rabbitGameplay.restore(data.rabbit)) return false;
         update(normalizeOfflineSeconds(offlineSeconds));
 
         return true;
@@ -534,6 +552,7 @@ export function createFarmingState(
         pumpkinGameplay.advance(delta);
         chickenGameplay.advance(delta);
         duckGameplay.advance(delta);
+        rabbitGameplay.advance(delta);
         for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
         for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
     }
@@ -582,7 +601,7 @@ export function createFarmingState(
         orchardGameplay, orchardStock, orchardCounts,
         pumpkinGameplay, pumpkinStock, pumpkinCounts,
         chickenGameplay, chickenStock, chickenCounts,
-        duckGameplay, duckStock, duckCounts,
+        duckGameplay, duckStock, duckCounts, rabbitGameplay, rabbitCounts,
         vegetableSnapshot,
         buyVegetableSeeds,
         sellVegetables,
@@ -649,7 +668,8 @@ export function createFarmingSystem({
         () => !!world.getLoadedFarm(4) && world.getFarmStatus(4).unlocked,
         () => !!world.getLoadedFarm(5) && world.getFarmStatus(5).unlocked,
         () => !!world.getLoadedFarm(6) && world.getFarmStatus(6).unlocked,
-        () => !!world.getLoadedFarm(7) && world.getFarmStatus(7).unlocked
+        () => !!world.getLoadedFarm(7) && world.getFarmStatus(7).unlocked,
+        () => !!world.getLoadedFarm(8) && world.getFarmStatus(8).unlocked
     );
 
 
@@ -752,108 +772,31 @@ export function createFarmingSystem({
     }
     attachDuckFarm();
     function duckTarget(stage){return state.duckGameplay.getResidents().find(r=>r.stage===stage)??null;}
-    const soilMaterial = getGardenMaterial(0x50321e, 'wetSoil');
-
-    const leafMaterial = getGardenMaterial(0x43a83e, 'leaf');
-
-    const carrotMaterial = new THREE.MeshLambertMaterial({
-        color: 0xf28a26
-    });
-
-    const goldenMaterial = new THREE.MeshLambertMaterial({
-        color: 0xffd447,
-        emissive: 0xc88708,
-        emissiveIntensity: 0.35
-    });
-
-    const sparkleMaterial = new THREE.MeshBasicMaterial({
-        color: 0xfff3a0
-    });
-
-    const seedMaterial = new THREE.MeshLambertMaterial({
-        color: 0xd9bd75
-    });
-
-    const cube = new THREE.BoxGeometry(1, 1, 1);
-    const visuals = new Map();
-
-    function box(parent, material, w, h, d, x, y, z) {
-        const mesh = new THREE.Mesh(cube, material);
-
-        mesh.scale.set(w, h, d);
-        mesh.position.set(x, y, z);
-
-        parent.add(mesh);
-        return mesh;
+    let rabbitFarm=null;
+    const rabbitActive=()=>!!rabbitFarm&&world.getFarmStatus(8).unlocked===true;
+    function attachRabbitFarm(){
+        if(rabbitFarm||!world.getLoadedFarm(8)||!world.getFarmStatus(8).unlocked)return;
+        rabbitFarm=world.getLoadedFarm(8);
+        const {tile,layout}=rabbitFarm;
+        const add=(type,id,p,range=FARMING_SETTINGS.stationRange)=>targets.push({type,id,x:tile.x+p.x,z:tile.z+p.z,range});
+        for(const id of ['shop','hutch','feeder'])add('rabbit-'+id,'rabbit-'+id,layout.approaches[id]);
+        const w=layout.structures.find(s=>s.id==='rabbit-water');
+        for(const [x,z] of [[0,-1.6],[0,1.6],[-1.6,0],[1.6,0]])add('rabbit-water','rabbit-water',{x:w.x+x,z:w.z+z});
+        for(const b of layout.beds)add('rabbit-plot',b.id,b,FARMING_SETTINGS.plotRange);
     }
-
-    for (const plot of plots) {
-        const root = new THREE.Group();
-        root.name = `Carrot Crop ${plot.id}`;
-
-        plot.group.add(root);
-
-        const wetSoil = box(
-            root, soilMaterial,
-            2.38, 0.015, 2.38,
-            0, 0.419, 0
-        );
-
-        const seed = box(
-            root, seedMaterial,
-            0.19, 0.07, 0.15,
-            0, 0.46, 0
-        );
-
-        const plant = new THREE.Group();
-        plant.position.y = 0.42;
-        root.add(plant);
-
-        const carrot = box(
-            plant, carrotMaterial,
-            0.38, 0.35, 0.38,
-            0, 0.16, 0
-        );
-
-        for (const angle of [-0.45, 0, 0.45]) {
-            const leaf = box(
-                plant, leafMaterial,
-                0.16, 0.64, 0.13,
-                angle * 0.28, 0.59, 0
-            );
-
-            leaf.rotation.z = -angle;
-        }
-
-        const sparkles = new THREE.Group();
-        root.add(sparkles);
-
-        for (let i = 0; i < 4; i++) {
-            const angle = i * Math.PI / 2;
-
-            const sparkle = box(
-                sparkles, sparkleMaterial,
-                0.09, 0.09, 0.09,
-                Math.cos(angle) * 0.55,
-                0.75 + (i % 2) * 0.25,
-                Math.sin(angle) * 0.55
-            );
-
-            sparkle.rotation.z = Math.PI / 4;
-        }
-
-        sparkles.visible = false;
-
-        visuals.set(plot.id, {
-            sparkles,
-            root,
-            wetSoil,
-            seed,
-            plant,
-            carrot,
-            stage: null
-        });
+    attachRabbitFarm();
+    const rabbitTarget=stage=>state.rabbitGameplay.getResidents().find(r=>r.stage===stage)??null;
+    const rabbitResident=id=>state.rabbitGameplay.getResidents().find(r=>r.id===id)??null;
+    const rabbitNearby=()=>rabbitActive()&&Math.hypot(player.position.x-rabbitFarm.tile.x-rabbitFarm.layout.approaches.shop.x,player.position.z-rabbitFarm.tile.z-rabbitFarm.layout.approaches.shop.z)<=FARMING_SETTINGS.stationRange;
+    function rabbitTransact(action,q){
+        if(!rabbitNearby())return 0;
+        if(action==='buySeeds')return state.buySeeds(q);
+        if(action==='freeSeeds'&&q===1)return state.collectSeeds();
+        if(action==='sellCompost')return state.rabbitGameplay.sell(q);
+        return 0;
     }
+    const carrotVisuals=createCarrotVisualFactory();
+    const visuals=new Map(plots.map(plot=>[plot.id,carrotVisuals.createCrop(plot)]));
 
     const hud = document.createElement('section');
     hud.className = 'farming-hud';
@@ -862,7 +805,7 @@ export function createFarmingSystem({
         ['farm-seeds', 'carrotSeed'], ['farm-water', 'water'],
         ['farm-carrots', 'carrot'], ['farm-golden-carrots', 'goldenCarrot'],
         ...getFarmCrops(2).concat(Object.values(BERRY_CROP_DEFINITIONS), Object.values(ORCHARD_CROP_DEFINITIONS), Object.values(PUMPKIN_CROP_DEFINITIONS)).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
-        ,['farm-chicken-feed','chickenFeed'],['farm-eggs','egg'],['farm-duck-feed','duckFeed'],['farm-duck-eggs','duckEgg']
+        ,['farm-chicken-feed','chickenFeed'],['farm-eggs','egg'],['farm-duck-feed','duckFeed'],['farm-duck-eggs','duckEgg'],['farm-rabbit-compost','rabbitCompost']
     ];
     hud.innerHTML = `
         <div class="farming-inventory">
@@ -899,8 +842,11 @@ export function createFarmingSystem({
 
     function expansionStatus(farmId = null) {
         const inventory = state.snapshot();
+        if(farmId===8 || (farmId===null && rabbitActive())){
+            return evaluateExpansion(8,{carrots:inventory.harvested,rabbitCare:state.rabbitGameplay.stock().completed},inventory.coins,rabbitActive(),false);
+        }
         if(farmId===7 || (farmId===null && world.getFarmStatus(7).unlocked)){
-            return evaluateExpansion(7,{duckEggs:state.duckStock().collected},inventory.coins,world.getFarmStatus(7).unlocked,false);
+            return evaluateExpansion(7,{duckEggs:state.duckStock().collected},inventory.coins,world.getFarmStatus(7).unlocked,world.getFarmStatus(8).unlocked);
         }
         if(farmId===6 || (farmId===null && world.getFarmStatus(6).unlocked)){
             return evaluateExpansion(6,{eggs:state.chickenStock().collected},inventory.coins,world.getFarmStatus(6).unlocked,world.getFarmStatus(7).unlocked);
@@ -937,11 +883,11 @@ export function createFarmingSystem({
         getExpansion: expansionStatus,
         onExpand(farmId=null) {
             const status = expansionStatus(farmId);
-            if (farmId===6 ? !chickenServices.nearby(player.position.x,player.position.z) : farmId===5 ? !pumpkinServices.nearby(player.position.x,player.position.z) : farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
+            if (farmId===7 ? !duckServices.nearby(player.position.x,player.position.z) : farmId===6 ? !chickenServices.nearby(player.position.x,player.position.z) : farmId===5 ? !pumpkinServices.nearby(player.position.x,player.position.z) : farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
             if (!status.eligible || !onExpansionPurchase(status, state)) return false;
             shopUI.close();
             effects.celebrate(player.position.x, player.position.z);
-            notify(`New Farm Unlocked! ${status.nextFarmId===7?'Duck Pond':status.nextFarmId===6?'Chicken Farm':status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
+            notify(`New Farm Unlocked! ${status.nextFarmId===8?'Rabbit Garden':status.nextFarmId===7?'Duck Pond':status.nextFarmId===6?'Chicken Farm':status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
             refresh();
             return true;
         },
@@ -954,6 +900,7 @@ export function createFarmingSystem({
         getPumpkinOffers:()=>pumpkinServices.offers(),
         pumpkinNearby:()=>pumpkinServices.nearby(player.position.x,player.position.z),
         pumpkinTransact:(action,id)=>pumpkinServices.transact(action,id,player.position.x,player.position.z),
+        rabbitNearby,rabbitTransact,
         getDuckOffers:()=>duckServices.offers(),
         duckNearby:()=>duckServices.nearby(player.position.x,player.position.z),
         duckTransact:(action,quantity)=>duckServices.transact(action,quantity,player.position.x,player.position.z),
@@ -990,6 +937,7 @@ export function createFarmingSystem({
         // Birds roam: use their current positions, not their initial site coordinates.
         // Station actions take priority if a bird wanders near a service counter.
         const staticTarget=findInteraction(targets,player.position.x,player.position.z);
+        if(staticTarget?.type.startsWith('rabbit-'))return rabbitActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('duck-'))return duckActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('chicken-'))return chickenActive()?staticTarget:null;
         const birds=chickenActive()?[...chickenFarm.residents.values()].map(r=>({
@@ -997,8 +945,9 @@ export function createFarmingSystem({
             z:chickenFarm.tile.z+r.group.position.z,range:1.8
         })):[];
         const ducks=duckActive()?[...duckFarm.residents.values()].filter(r=>!r.swimming).map(r=>({type:'duck-care',id:r.site.id,x:duckFarm.tile.x+r.group.position.x,z:duckFarm.tile.z+r.group.position.z,range:1.8})):[];
+        const rabbits=rabbitActive()?[...rabbitFarm.residents.values()].filter(r=>!r.resting&&!(r.group.position.z>6.1&&r.group.position.x>4.5)).map(r=>({type:'rabbit-care',id:r.site.id,x:rabbitFarm.tile.x+r.group.position.x,z:rabbitFarm.tile.z+r.group.position.z,range:1.8})):[];
         return findInteraction(
-            [...targets,...birds,...ducks],
+            [...targets,...birds,...ducks,...rabbits],
             player.position.x,
             player.position.z
         );
@@ -1008,13 +957,36 @@ export function createFarmingSystem({
         if (!target) {
             return {
                 label: 'Explore',
-                hint: duckActive()?'Walk near a duck, feeder, nest or shop.':chickenActive()?'Walk near a chicken, garden plot or station.':'Walk near a garden plot or station.',
+                hint: rabbitActive()&&world.getCurrentFarm?.()?.id===8?'Walk near a rabbit, carrot bed, feeder, hutch or shop.':duckActive()?'Walk near a duck, feeder, nest or shop.':chickenActive()?'Walk near a chicken, garden plot or station.':'Walk near a garden plot or station.',
                 enabled: false
             };
         }
 
         const inventory = state.snapshot();
 
+        if(target.type.startsWith('rabbit-')){
+            if(!rabbitActive())return {label:'Explore',hint:'Rabbit Garden is locked.',enabled:false};
+            if(target.type==='rabbit-shop')return {label:'Open Rabbit Shop',hint:'Buy carrot seeds and sell compost.',enabled:rabbitNearby()};
+            if(target.type==='rabbit-water')return {label:'Refill Water',hint:'Free water refill.',enabled:inventory.water<FARMING_SETTINGS.waterCapacity};
+            if(target.type==='rabbit-plot'){
+                const bed=state.rabbitGameplay.getPlot(target.id);
+                if(!bed)return {label:'Explore',hint:'Carrot bed unavailable.',enabled:false};
+                if(bed.stage==='empty')return {label:'Plant Carrot',hint:'Seeds: '+inventory.seeds,enabled:inventory.seeds>0};
+                if(bed.stage==='planted')return {label:'Water',hint:'Carrot needs water.',enabled:inventory.water>0};
+                if(bed.stage==='mature')return {label:'Harvest Carrot',hint:'Ready to harvest!',enabled:true};
+                return {label:'Growing...',hint:'Ready in '+Math.ceil(getCropDefinition('carrot').growthSeconds-bed.elapsed)+'s',enabled:false};
+            }
+            if(target.type==='rabbit-hutch'){
+                const ready=rabbitTarget('ready');
+                return {label:ready?'Collect Compost':'Check Hutch',hint:ready?state.rabbitGameplay.getResidents().filter(r=>r.stage==='ready').length+' compost ready at the hutch!':'Care for rabbits to produce compost.',enabled:!!ready};
+            }
+            const r=target.type==='rabbit-care'?rabbitResident(target.id):rabbitTarget('waiting');
+            if(!r)return {label:'Rabbits cared for',hint:'Check the hutch for compost.',enabled:false};
+            const name=getRabbitResident(r.id).name;
+            if(r.stage==='ready')return {label:name+' is ready',hint:'Collect compost at the hutch.',enabled:false};
+            if(r.stage==='growing')return {label:name+' is cared for',hint:'Compost ready in '+Math.ceil(RABBIT_CARE.cycleSeconds-r.elapsed)+'s',enabled:false};
+            return {label:'Care for '+name,hint:inventory.carrots<1?'Grow or harvest a carrot.':inventory.water<1?'Refill your watering can.':'Uses 1 carrot and 1 water.',enabled:inventory.carrots>=1&&inventory.water>=1};
+        }
         if(target.type.startsWith('duck-')){
             if(!duckActive())return {label:'Explore',hint:'Duck Farm is locked.',enabled:false};
             if(target.type==='duck-shop')return {label:'Open Duck Shop',hint:'Buy feed and sell eggs.',enabled:duckServices.nearby(player.position.x,player.position.z)};
@@ -1209,35 +1181,9 @@ export function createFarmingSystem({
                     )}/${expansion.objectives[0].target} | Coins: ${inventory.coins}/${expansion.cost}`
         );
 
-        for (const plot of plots) {
-            const data = state.getPlot(plot.id);
-            const visual = visuals.get(plot.id);
-
-            if (
-                visual.stage === data.stage &&
-                visual.rarity === data.rarity
-            ) continue;
-
-            visual.stage = data.stage;
-            visual.rarity = data.rarity;
-            const appearance = getCropVisualState(data.stage);
-            visual.root.visible = appearance.visible;
-
-            const golden = data.rarity === 'golden';
-
-            visual.carrot.material = golden
-                ? goldenMaterial
-                : carrotMaterial;
-
-            visual.sparkles.visible = golden &&
-                appearance.watered;
-
-            visual.seed.visible = appearance.seed;
-
-            visual.wetSoil.visible = appearance.watered;
-            visual.plant.visible = appearance.watered;
-            visual.carrot.visible = appearance.mature;
-            visual.plant.scale.setScalar(appearance.scale);
+        for(const plot of plots){
+            const data=state.getPlot(plot.id);
+            visuals.get(plot.id).setState(data.stage,data.rarity);
         }
 
         attachVegetableFarm();
@@ -1298,9 +1244,23 @@ export function createFarmingSystem({
             for(const r of flock)duckFarm.setNestReady(r.id,r.stage==='ready');
             if(missionTitle)setText(missionTitle,'Duck Pond');
             setText(missionDescription,'Care for your six ducks!');
-            setText(missionProgress,'Cared for: '+flock.filter(r=>r.stage!=='waiting').length+'/6 | Eggs ready: '+flock.filter(r=>r.stage==='ready').length+' | Duck eggs: '+duckStock.collected+'/25 | Coins: '+inventory.coins+'/550 | Rabbit Garden coming soon');
+            setText(missionProgress,'Cared for: '+flock.filter(r=>r.stage!=='waiting').length+'/6 | Eggs ready: '+flock.filter(r=>r.stage==='ready').length+' | Duck eggs: '+duckStock.collected+'/25 | Coins: '+inventory.coins+'/550'+(world.getFarmStatus(8).unlocked?' | Rabbit Garden open!':''));
         }
-        const action = describe(currentTarget());
+        attachRabbitFarm();
+        const rabbitOpen=rabbitActive(),rs=state.rabbitGameplay.stock();
+        updateInventoryItem('farm-rabbit-compost',rs.compost,rabbitOpen);
+        if(rabbitOpen){
+            const ready=state.rabbitGameplay.getResidents().filter(r=>r.stage==='ready').length;
+            rabbitFarm.setCompostReady(ready);
+            for(const [id,bed] of rabbitFarm.beds){
+                const stage=state.rabbitGameplay.getPlot(id).stage;
+                bed.setStage(({empty:'empty',planted:'planted',sprout:'watered',growing:'growing',mature:'ready'})[stage]);
+            }
+            if(missionTitle)setText(missionTitle,'Rabbit Garden');
+            setText(missionDescription,ready>0?'Compost ready! '+ready+' at the hutch.':'Grow carrots and care for your rabbits!');
+            setText(missionProgress,'Carrots: '+inventory.harvested+'/20 | Care: '+rs.completed+'/10 | Coins: '+inventory.coins+'/700');
+        }
+        const action=describe(currentTarget());
 
         setText(button, action.label);
         setText(prompt, action.hint);
@@ -1329,6 +1289,39 @@ export function createFarmingSystem({
             return false;
         }
 
+        if(target.type.startsWith('rabbit-')){
+            if(!rabbitActive())return false;
+            if(target.type==='rabbit-shop')return shopUI.open('rabbit');
+            if(target.type==='rabbit-water'){
+                if(!state.refillWater())return false;notify('Watering can filled!');
+            }else if(target.type==='rabbit-hutch'){
+                const r=rabbitTarget('ready');
+                const first=state.rabbitGameplay.stock().completed===0;
+                if(!r||!state.rabbitGameplay.complete(r.id))return false;
+                if(first)onDiscovery({key:'animal:rabbitCompost',id:'rabbitCompost'});
+                notify(getRabbitResident(r.id).name+' helped make 1 bag of compost!');
+                onHarvest({id:'rabbitCompost',quantity:RABBIT_CARE.compostPerCycle,discovery:first,completed:false});
+            }else if(target.type==='rabbit-plot'){
+                const before=getLegacyCollectionCounts(state.exportSave());
+                const action=state.rabbitGameplay.interact(target.id);
+                if(!action)return false;
+                const x=target.x-farm.tile.x,z=target.z-farm.tile.z;
+                if(action==='plant'){effects.plant(x,z);notify('Carrot planted!');}
+                if(action==='water'){playWaterEffect(target);notify('Your carrot is growing!');}
+                if(action==='harvest'){
+                    effects.harvest(x,z,'carrot');
+                    const discovery=getFirstDiscovery('crop:carrot',before,getLegacyCollectionCounts(state.exportSave()));
+                    if(discovery)onDiscovery(discovery);
+                    onHarvest({id:'carrot',quantity:1,discovery:!!discovery,completed:false});
+                }
+            }else{
+                const r=target.type==='rabbit-care'?rabbitResident(target.id):rabbitTarget('waiting');
+                if(!r||!state.rabbitGameplay.care(r.id))return false;
+                rabbitFarm.showCareHearts(r.id);
+                notify(getRabbitResident(r.id).name+' has a carrot and water!');
+            }
+            refresh();onProgressChange();return true;
+        }
         if(target.type.startsWith('duck-')){
             if(!duckActive())return false;
             if(target.type==='duck-shop')return shopUI.open('duck');
