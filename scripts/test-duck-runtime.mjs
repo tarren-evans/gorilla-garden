@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createWorldRuntime} from '../src/world/runtime.js';
+import {chickenFarmLayout} from '../src/world/chicken-layout.js';
+const unlock=(w,id,animate=false)=>{const p=w.prepareExpansion(id);assert.ok(p,'prepare '+id);assert.equal(w.commitExpansion(p,animate),true);assert.equal(w.commitExpansion(p,animate),false);};
+const normal=createWorldRuntime(new THREE.Scene());
+for(let id=2;id<=6;id++)unlock(normal,id);
+assert.ok(normal.prepareExpansion(7));assert.equal(normal.getFarmStatus(7).unlocked,false);
+assert.equal(normal.navigation.isBlocked(105,30),true);
+assert.equal(normal.getLoadedFarm(6).layout.openings.west,2);
+const dev=createWorldRuntime(new THREE.Scene(),{duckPreview:true});
+for(let id=2;id<=6;id++)unlock(dev,id);
+assert.equal(dev.getLoadedFarm(6).layout.openings.west,2);assert.equal(dev.navigation.isBlocked(105,30),true);
+assert.deepEqual(chickenFarmLayout().openings,{west:0,south:0,north:2});
+unlock(dev,7,true);assert.equal(dev.navigation.isBlocked(105,30),true);
+for(let i=0;i<14;i++)dev.update(.1);
+assert.deepEqual(dev.getLoadedFarmIds(),[1,2,3,4,5,6,7]);
+const farm=dev.getLoadedFarm(7);assert.equal(farm.residents.size,6);
+assert.equal(dev.navigation.isBlocked(farm.tile.x,farm.tile.z),false);
+for(const o of farm.obstacles)assert.equal(dev.navigation.isBlocked((o.minX+o.maxX)/2,(o.minZ+o.maxZ)/2),true,o.id);
+for(const [from,to] of [[109.5,100.5],[100.5,109.5]]){
+    const pos=dev.navigation.move(from,30,to-from,0);assert.ok(Math.abs(pos.x-to)<.01,'bidirectional '+from);
+}
+for(const p of Object.values(farm.layout.approaches))assert.equal(dev.navigation.isBlocked(farm.tile.x+p.x,farm.tile.z+p.z),false);
+assert.equal(dev.prepareExpansion(8),null);assert.equal(dev.getFarmStatus(8).unlocked,false);assert.equal(dev.navigation.isBlocked(75,30),true);
+const initial=farm.residents.get('puddle').group.position.toArray();
+dev.player.position.set(120,.1,30);dev.update(.2);assert.deepEqual(farm.residents.get('puddle').group.position.toArray(),initial);
+dev.player.position.set(90,.1,30);dev.update(.2);assert.notDeepEqual(farm.residents.get('puddle').group.position.toArray(),initial);
+assert.equal(normal.getLoadedFarm(7),null);
+unlock(normal,7);assert.equal(normal.getFarmStatus(7).unlocked,true);
+assert.equal(normal.getLoadedFarm(7).residents.size,6);
+const isolated=createWorldRuntime(new THREE.Scene(),{testExpansion:true,duckPreview:true});unlock(isolated,3);assert.equal(isolated.prepareExpansion(4),null);assert.equal(isolated.prepareExpansion(7),null);
+console.log('Duck runtime: normal owned activation, deferred gate, both traversal directions, solid pond, animation suspension, Farm 08 locked and normal isolation PASS');

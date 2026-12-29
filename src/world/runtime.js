@@ -24,6 +24,7 @@ import { createBerryFarm } from './berry-farm.js';
 import { createOrchardFarm } from './orchard-farm.js';
 import { createPumpkinFarm } from './pumpkin-farm.js';
 import { createChickenFarm } from './chicken-farm.js';
+import { createDuckFarm } from './duck-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -50,7 +51,8 @@ export function createWorldRuntime(scene, options = {}) {
     const pumpkinEnabled = orchardPreview;
     // Farm 06 may be prepared only after Farm 05 exists; the caller owns progression and payment.
     const chickenPreview = options.testExpansion !== true;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview);
+    const duckPreview = orchardPreview;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -124,7 +126,7 @@ export function createWorldRuntime(scene, options = {}) {
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):createChickenFarm(staging);
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):createDuckFarm(staging);
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         return {staging,farm,path,id};
     }
@@ -137,6 +139,7 @@ export function createWorldRuntime(scene, options = {}) {
         if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
         if(id===4 && pumpkinEnabled) addLink(4,5,terrainRoot);
         if(id===5 && chickenPreview) addLink(5,6,terrainRoot);
+        if(id===6 && duckPreview) addLink(6,7,terrainRoot);
         links.get(id).access.sync(animate);
         update(0);
         return true;
@@ -151,6 +154,8 @@ export function createWorldRuntime(scene, options = {}) {
         // Animate the flock only while the player is on the farm.
         const birdFarm=loadedFarms.get(6);
         if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
+        const duckFarm=loadedFarms.get(7);
+        if(duckFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===7)duckFarm.updateDuckVisuals(delta);
     }
     if(options.testExpansion===true) commitExpansion(prepareExpansion(),false);
 

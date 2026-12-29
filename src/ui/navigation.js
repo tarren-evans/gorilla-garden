@@ -183,7 +183,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.7 // CHICKEN FARM
+                        v0.0.8 // DUCK POND
                     </div>
                 </div>
             </div>

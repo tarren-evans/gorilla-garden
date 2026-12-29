@@ -121,3 +121,12 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Steps 24.1 through 24.5 accepted; user confirmed manual gameplay and visuals. Step 24.5: 57/57 regression scripts passed. Farm 07 Duck Pond remains locked; next milestone is 20 lifetime eggs and 450 credits.
 - Deferred unified walkway refinement: interior gravel texture scale/stretch, Farm 05 to Farm 06 visual path mismatch, and optional consistent interior walkways across Farms 01-06. Preserve all bridge openings, obstruction clearance and existing locomotion; avoid gravel beneath props.
 - Promote metadata and this continuity checkpoint only; keep existing saves, approved chicken models, care effects and gameplay unchanged. Next farm: Duck Pond.
+
+## Batch 26 accepted Duck Pond checkpoint (2026-12-28)
+- Release v0.0.8 DUCK POND. Starting baseline: v0.0.7 CHICKEN FARM, 14c8bdbdf9a2ff5ab7bc49d2dcefdbc34832b4a0.
+- Seven playable farms. Farm 07 features six permanent named ducks: Puddle, Splash, Pebble, Sunny, Ripple and Waddles. Distinct models, pond, roaming and swimming, shelter with six individually named nests, corrected outer cubby clearance, feeder, water, shop and care hearts.
+- Farm 07 unlock: 20 lifetime chicken eggs and 450 CamCamCredits. Duck care: 7 credits per feed, one feed and one water per cycle, 90 seconds per egg, 18 credits per egg sale, 99 feed capacity. Shared ledger and animal-care engine; permanent residents cannot be sold or replaced.
+- Normal Adventure ownership, legacy saves, offline care-cycle completion, discovery counts, failed-save rollback and developer sandbox isolation remain protected. Farm 08 Rabbit Garden stays locked pending implementation.
+- Step 26.4 manual shelter and gameplay acceptance; release authority requires all 64 regression scripts. No save migration outside the existing runtime.
+- Deferred environment overhaul: natural gravel texture scale, organic edges, continuous bridge-to-path connections, simple deterministic grass tufts and vegetation, consistent farm surfaces. Preserve collision and progression; do not change during farm-by-farm gameplay buildout.
+- Promote metadata and continuity only. Next farm: Rabbit Garden.

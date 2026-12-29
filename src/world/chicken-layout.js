@@ -5,7 +5,7 @@ import { farmFenceOpenings } from './fence-layout.js';
 import { CHICKEN_RESIDENTS } from '../data/chicken-residents.js';
 
 // Local object positions are converted to world footprints for the common collision system.
-export function chickenFarmLayout() {
+export function chickenFarmLayout({duckPreview=false}={}) {
     const tile=getFarmTile(6), definition=getFarmDefinition(6), baseline=getLevelConfig(1);
     const stations={shop:{x:-6.7,z:-7},water:{x:8.5,z:8.5},feeder:{x:-8.5,z:8.5},nests:{x:6.4,z:-2.2}};
     const level={...baseline,id:6,name:definition.name,
@@ -40,5 +40,5 @@ export function chickenFarmLayout() {
         feeder:{x:stations.feeder.x,z:6.9},nests:{x:stations.nests.x,z:stations.nests.z}
     };
     return {tile,definition,level,structures,obstacles,paths,residents,nests,approaches,
-        openings:farmFenceOpenings(6,[5],{west:0,south:0})};
+        openings:farmFenceOpenings(6,duckPreview?[5,7]:[5],{west:0,south:0})};
 }

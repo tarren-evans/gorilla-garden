@@ -27,7 +27,7 @@ for(const [from,to] of [[10.5,19.5],[19.5,10.5]]){
     const position=dev.navigation.move(120,from,0,to-from);
     assert.ok(Math.abs(position.z-to)<.01,'Bidirectional traverse '+from);
 }
-assert.equal(dev.prepareExpansion(7),null);assert.equal(dev.getFarmStatus(7).unlocked,false);
+assert.ok(dev.prepareExpansion(7));assert.equal(dev.getFarmStatus(7).unlocked,false);
 assert.equal(dev.navigation.isBlocked(105,30),true);
 const initial=f.residents.get('becki').group.position.toArray();
 dev.player.position.set(120,.1,0);dev.update(.2);
@@ -44,4 +44,4 @@ assert.equal(resolveDeveloperMode({hostname:'127.0.0.1',search:'?dev=1'},false),
 assert.equal(resolveDeveloperMode({hostname:'example.com',search:'?dev=1'},true),false);
 const storage=createMemoryStorage(),other=createMemoryStorage();
 storage.setItem('chicken-preview','6');assert.equal(other.getItem('chicken-preview'),null);
-console.log('Chicken runtime: owned Farm 06, gated north/south traversal, solid station footprints, Farm 07 closed, animation suspension and sandbox isolation PASS');
+console.log('Chicken runtime: owned Farm 06, gated north/south traversal, solid station footprints, Farm 07 prepared but locked, animation suspension and sandbox isolation PASS');

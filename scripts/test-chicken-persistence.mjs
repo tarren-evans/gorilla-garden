@@ -40,7 +40,7 @@ for(const [largeCrops,coins,eligible] of [[14,350,false],[15,349,false],[15,350,
 }
 assert.match(renewableExpansionMarkup(evaluateExpansion(5,{largeCrops:15},350,true,true),false,true),/Already Unlocked/);
 assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450),false,false,true),/Duck Pond/);
-assert.doesNotMatch(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450),false,false,true),/<button/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450),false,false,true),/data-duck-unlock/);
 assert.equal(state.spendExpansion(350),true);
 const pending=state.exportSave({chickenUnlocked:true});assert.equal(validateChickenSave(pending.chicken,true),true);
 fail=true;assert.equal(store.save(payload(pending,next)),false);fail=false;

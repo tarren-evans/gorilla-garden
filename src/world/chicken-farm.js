@@ -145,8 +145,8 @@ function createCareHearts(parent,id){
     });
     return {elapsed:Infinity,particles};
 }
-export function createChickenFarm(parent){
-    const layout=chickenFarmLayout(),{tile,definition,level,obstacles}=layout;
+export function createChickenFarm(parent,options={}){
+    const layout=chickenFarmLayout(options),{tile,definition,level,obstacles}=layout;
     const garden=createGarden(parent,level,layout.openings);
     garden.group.name='Farm 06 - Chicken Farm';garden.group.position.set(tile.x,0,tile.z);
     if(garden.plots.length!==0)throw new Error('Chicken Farm must not create planting beds');
