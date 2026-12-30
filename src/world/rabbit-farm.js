@@ -142,8 +142,8 @@ function makeCompostIndicator(parent,hutch){
  indicator.userData.count=0;
  return {indicator,setReady};
 }
-export function createRabbitFarm(parent,{berryShortcut=false}={}){
- const layout=rabbitFarmLayout({berryShortcut}),{tile,definition,level,obstacles}=layout;
+export function createRabbitFarm(parent,{berryShortcut=false,sheepPreview=false}={}){
+ const layout=rabbitFarmLayout({berryShortcut,sheepPreview}),{tile,definition,level,obstacles}=layout;
  const garden=createGarden(parent,level,{south:0,...layout.openings});
  garden.group.name='Farm 08 - Rabbit Garden';garden.group.position.set(tile.x,0,tile.z);
  if(garden.plots.length!==layout.beds.length)throw new Error('Rabbit bed count mismatch');

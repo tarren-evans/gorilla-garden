@@ -26,6 +26,8 @@ import { createPumpkinFarm } from './pumpkin-farm.js';
 import { createChickenFarm } from './chicken-farm.js';
 import { createDuckFarm } from './duck-farm.js';
 import { createRabbitFarm } from './rabbit-farm.js';
+import { createSheepFarm } from './sheep-farm.js';
+import { createPigFarm } from './pig-farm.js';
 import { createWorldNavigation } from './navigation.js';
 
 export function createWorldRuntime(scene, options = {}) {
@@ -55,7 +57,9 @@ export function createWorldRuntime(scene, options = {}) {
     const duckPreview = orchardPreview;
     // Normal Adventure supports Farm 08; the isolated vegetable preview does not.
     const rabbitPreview = orchardPreview;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview);
+    const sheepPreview = orchardPreview && options.sheepPreview === true;
+    const pigPreview = sheepPreview && options.pigPreview === true;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview) || (id === 9 && sheepPreview) || (id === 10 && pigPreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -66,7 +70,7 @@ export function createWorldRuntime(scene, options = {}) {
     const garden = createGarden(
         terrainRoot,
         level,
-        farmFenceOpenings(1, [2])
+        farmFenceOpenings(1, pigPreview?[2,10]:[2])
     );
 
     garden.group.name = 'Farm 01 - My First Garden';
@@ -109,6 +113,7 @@ export function createWorldRuntime(scene, options = {}) {
         links.set(key,{connection,access,active:false});
     }
     addLink(1,2,terrainRoot);
+    if(pigPreview)addLink(1,10,terrainRoot,'garden-pig');
     const movementBoundsView = Object.freeze({
         get minX() { return movementBounds.minX; },
         get maxX() { return movementBounds.maxX; },
@@ -134,9 +139,10 @@ export function createWorldRuntime(scene, options = {}) {
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview,rabbitPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):id===7?createDuckFarm(staging,{rabbitPreview}):createRabbitFarm(staging,{berryShortcut:true});
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview,rabbitPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):id===7?createDuckFarm(staging,{rabbitPreview}):id===8?createRabbitFarm(staging,{berryShortcut:true,sheepPreview}):id===9?createSheepFarm(staging,{pigPreview}):createPigFarm(staging,{farm1Shortcut:true});
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         if(id===8)createFarmPath(staging,getConnectionBetween(3,8));
+        if(id===10)createFarmPath(staging,getConnectionBetween(1,10));
         return {staging,farm,path,id};
     }
     function commitExpansion(prepared,animate=true) {
@@ -151,8 +157,11 @@ export function createWorldRuntime(scene, options = {}) {
         if(id===5 && chickenPreview) addLink(5,6,terrainRoot);
         if(id===6 && duckPreview) addLink(6,7,terrainRoot);
         if(id===7 && rabbitPreview) addLink(7,8,terrainRoot);
+        if(id===8 && sheepPreview) addLink(8,9,terrainRoot);
+        if(id===9 && pigPreview) addLink(9,10,terrainRoot);
         links.get(id).access.sync(animate);
         if(id===8)links.get("berry-rabbit").access.sync(animate);
+        if(id===10)links.get('garden-pig').access.sync(animate);
         update(0);
         return true;
     }
@@ -170,6 +179,10 @@ export function createWorldRuntime(scene, options = {}) {
         if(duckFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===7)duckFarm.updateDuckVisuals(delta);
         const rabbitFarm=loadedFarms.get(8);
         if(rabbitFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===8)rabbitFarm.updateRabbitVisuals(delta);
+        const sheepFarm=loadedFarms.get(9);
+        if(sheepFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===9)sheepFarm.updateSheepVisuals(delta);
+        const pigFarm=loadedFarms.get(10);
+        if(pigFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===10)pigFarm.updatePigVisuals(delta);
     }
     if(options.testExpansion===true) commitExpansion(prepareExpansion(),false);
 

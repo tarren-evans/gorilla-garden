@@ -139,3 +139,12 @@ Record exact commit, changed files, recovery location, test results and manual a
 - Step 28.5 manual acceptance; release authority requires all 76 regression scripts. Permanent resident animals are not sold or replaced.
 - Deferred environment overhaul: natural world-scale gravel texture, organically blended edges, bridge-to-path continuity, deterministic modest grass tufts and vegetation, consistent farm surfaces. Preserve collision and progression; defer until gameplay buildout. Compost fertilizer use can be considered later.
 - Promote metadata and continuity only. Next farm: Sheep Meadow.
+
+## Farms 09 and 10 accepted checkpoint (2026-12-29)
+- Release v0.0.10 MEADOW FRIENDS. Starting baseline: v0.0.9 RABBIT GARDEN, d25474293fa87f2e5d833be5dcd4fe68824492d8.
+- Farm 09 Sheep Meadow: six permanent residents, shorn first-care state, renewable wool, sleeping shelter, flowers and care hearts. Unlock: 20 lifetime carrots, 10 rabbit care cycles and 700 credits.
+- Farm 10 Pig Farm: six permanent residents, flat coat markings, hay bales, sleeping shelter, care hearts, compost and The Pit. Unlock: 25 lifetime wool and 850 credits.
+- Farm 10 links to Farms 01 and 09 only after ownership; Farm 11 remains locked. Farm 02 to Farm 09 is not connected. Preserve the reserved Farm 10 to Farm 11 intersection.
+- Normal Adventure validates and saves farm ownership and care state, including legacy saves, offline cycles and failed-purchase rollback. Developer storage remains isolated.
+- Step 31.4 visual acceptance and Step 31.5 persistence qualification; release requires all 93 regression scripts and reproducible PWA builds.
+- Deferred environment overhaul: natural gravel texture scale and edges, bridge-to-path continuity, modest deterministic grass tufts, consistent farm surfaces and protected collision/progression. Compost fertilizer use remains a future option.

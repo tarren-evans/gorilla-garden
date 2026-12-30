@@ -19,5 +19,5 @@ assert.equal(b.snapshot().coins,73);assert.ok(validateFarmingSave(b.exportSave()
 const c=make(false);assert.equal(c.restoreSave(save),false);assert.equal(c.rabbitGameplay.plant(id),false);assert.ok(!Object.hasOwn(c.exportSave(),'rabbit'));
 const invalid=structuredClone(save);invalid.rabbit.fed++;assert.equal(b.restoreSave(invalid),false);
 const markup=rabbitShopMarkup(b.snapshot(),b.rabbitGameplay.stock(),evaluateExpansion(8,{carrots:2,rabbitCare:2},73,true,false),99);
-assert.match(markup,/Garden Compost/);assert.match(markup,/Sheep Meadow/);assert.match(markup,/Coming soon/);
+assert.match(markup,/Garden Compost/);assert.match(markup,/Sheep Meadow/);assert.match(markup,/data-sheep-unlock/);
 console.log('Rabbit live farming ledger: existing carrots, four crop beds, care, compost sales, offline save adapter and locked Adventure isolation PASS');

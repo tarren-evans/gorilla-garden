@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {createSheepCare,validateSheepSave} from '../src/gameplay/sheep-care.js';
+import {SHEEP_RESIDENTS,SHEEP_CARE,SHEEP_PRODUCT,getSheepResident} from '../src/data/sheep-residents.js';
+let open=false;
+const inventory={feed:0,produce:0,collected:0,sold:0},resources={coins:100,water:3,totalSpent:0,totalEarned:0};
+const a=createSheepCare({inventory,resources,isUnlocked:()=>open}),id=SHEEP_RESIDENTS[0].id;
+assert.equal(a.getResidents().length,0);assert.equal(a.transact('buyFeed',2),0);assert.equal(a.care(id),false);
+assert.ok(validateSheepSave(undefined,false));assert.equal(validateSheepSave(a.snapshot(),false),false);
+open=true;assert.equal(a.getResidents().length,6);assert.equal(a.transact('buyFeed',3),27);assert.equal(resources.coins,73);
+assert.equal(a.transact('buyFeed',100),0);assert.equal(a.care(id),true);assert.equal(a.care(id),false);
+assert.equal(inventory.feed,2);assert.equal(resources.water,2);
+a.advance(119);assert.equal(a.collect(id),false);const halfway=a.snapshot();assert.ok(validateSheepSave(halfway,true));
+const invalid=structuredClone(halfway);invalid.residents[1].id=id;assert.equal(a.restore(invalid),false);assert.deepEqual(a.snapshot(),halfway);
+a.advance(1);assert.equal(a.collect(id),true);assert.equal(a.collect(id),false);assert.equal(inventory.produce,2);
+assert.equal(a.transact('sellProduce',2),32);assert.equal(resources.coins,105);assert.equal(inventory.collected,2);assert.equal(inventory.sold,2);
+assert.equal(a.care(id),true);a.advance(9999);assert.equal(a.collect(id),true);
+assert.equal(a.care(id),true);a.advance(120);assert.equal(a.collect(id),true);assert.equal(a.care(id),false);
+assert.equal(inventory.collected,6);assert.equal(inventory.produce,4);assert.equal(resources.water,0);
+const otherStock={feed:0,produce:0,collected:0,sold:0},otherResources={coins:0,water:0,totalSpent:0,totalEarned:0};
+const b=createSheepCare({inventory:otherStock,resources:otherResources,isUnlocked:()=>true});assert.equal(b.restore(halfway),true);b.advance(1);assert.equal(b.collect(id),true);assert.equal(otherStock.produce,2);assert.equal(inventory.produce,4);
+const overflowing={feed:1,produce:Number.MAX_SAFE_INTEGER-1,collected:Number.MAX_SAFE_INTEGER-1,sold:0};
+const c=createSheepCare({inventory:overflowing,resources:{coins:0,water:1,totalSpent:0,totalEarned:0},isUnlocked:()=>true});
+assert.equal(c.care(id),true);c.advance(120);assert.equal(c.collect(id),false);assert.equal(c.getResident(id).stage,'ready');
+assert.equal(SHEEP_CARE.yieldPerCycle,2);assert.equal(SHEEP_PRODUCT.saleValue,16);
+for(const r of SHEEP_RESIDENTS){assert.equal(getSheepResident(r.id),r);assert.ok(r.permanent&&Object.isFrozen(r.appearance));}
+assert.equal(new Set(SHEEP_RESIDENTS.map(r=>r.appearance.wool)).size,6);assert.equal(resources.coins,100-resources.totalSpent+resources.totalEarned);
+console.log('Sheep care: shared ledger, renewable wool, gating, atomic conservation, repeat cycles, offline restore, overflow and isolation PASS');

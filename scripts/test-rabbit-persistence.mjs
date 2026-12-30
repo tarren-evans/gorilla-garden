@@ -104,5 +104,5 @@ for(const mutate of [
 const sheep=evaluateExpansion(8,{carrots:20,rabbitCare:10},700,true,false);
 assert.equal(sheep.eligible,true);
 const markup=rabbitShopMarkup(c.snapshot(),c.rabbitGameplay.stock(),sheep,99);
-assert.match(markup,/Sheep Meadow/);assert.match(markup,/Coming soon/);assert.doesNotMatch(markup,/data-sheep-unlock/);
-console.log('Rabbit normal Adventure: 25 real duck eggs, 550 credit purchase and rollback, legacy/owned saves, offline carrot and care cycles, compost discovery, malformed rejection and Sheep Meadow locked PASS');
+assert.match(markup,/Sheep Meadow/);assert.match(markup,/data-sheep-unlock/);assert.doesNotMatch(markup,/data-sheep-unlock disabled/);
+console.log('Rabbit normal Adventure: 25 real duck eggs, 550 credit purchase and rollback, legacy/owned saves, offline carrot and care cycles, compost discovery, malformed rejection and Sheep Meadow unlock offer PASS');

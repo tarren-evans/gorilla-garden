@@ -1,3 +1,7 @@
+import {createPigPreviewCare} from './pig-preview-care.js';
+import {PIG_RESIDENTS,PIG_CARE,getPigResident} from '../data/pig-residents.js';
+import {createSheepPreviewCare} from './sheep-preview-care.js';
+import {SHEEP_RESIDENTS,SHEEP_CARE,getSheepResident} from '../data/sheep-residents.js';
 import {createRabbitGameplay,validateRabbitSave} from './rabbit-gameplay.js';
 import {RABBIT_CARE,getRabbitResident} from '../data/rabbit-residents.js';
 import { DUCK_RESIDENTS, DUCK_CARE, getDuckResident } from '../data/duck-residents.js';
@@ -115,10 +119,18 @@ export function validateDuckSave(data,unlocked=false){
     return validateAnimalSave(data,{residents:DUCK_RESIDENTS,settings:DUCK_CARE,unlocked});
 }
 
+export function validateSheepSave(data,unlocked=false){
+    return validateAnimalSave(data,{residents:SHEEP_RESIDENTS,settings:SHEEP_CARE,unlocked});
+}
+export function validatePigSave(data,unlocked=false){
+    return validateAnimalSave(data,{residents:PIG_RESIDENTS,settings:PIG_CARE,unlocked});
+}
 export function validateAdventureFarming(data,plotIds,missionTarget=3,testExpansion=false){
     const owned=data?.unlockedFarms,farming=data?.farming;
     if(!Array.isArray(owned)||!farming||!owned.length||!owned.every((id,i)=>id===i+1))return false;
-    return (testExpansion ? owned.length===2 : owned.length<=8) &&
+    return (testExpansion ? owned.length===2 : owned.length<=10) &&
+        validatePigSave(farming.pig,owned.includes(10)) &&
+        validateSheepSave(farming.sheep,owned.includes(9)) &&
         validateRabbitSave(farming.rabbit,owned.includes(8)) &&
         validateDuckSave(farming.duck,owned.includes(7)) &&
         validateChickenSave(farming.chicken,owned.includes(6)) &&
@@ -145,6 +157,9 @@ export function validateFarmingSave(
 
     const inventory = data.inventory;
     if(data.rabbit!==undefined && (!validateRabbitSave(data.rabbit,true)||data.rabbit.harvested>inventory.harvested-inventory.goldenHarvested||!Number.isSafeInteger(data.rabbit.sold*RABBIT_CARE.compostSaleValue)||data.rabbit.sold*RABBIT_CARE.compostSaleValue>inventory.totalEarned))return false;
+    for(const [record,settings,validate] of [[data.sheep,SHEEP_CARE,validateSheepSave],[data.pig,PIG_CARE,validatePigSave]]){
+        if(record!==undefined&&(!validate(record,true)||!Number.isSafeInteger(record.inventory.sold*settings.eggSaleValue)||record.inventory.sold*settings.eggSaleValue>inventory.totalEarned))return false;
+    }
     const fed=data.rabbit?.fed??0;
 
     const counters = [
@@ -229,7 +244,9 @@ export function createFarmingState(
     isPumpkinUnlocked = () => false,
     isChickenUnlocked = () => false,
     isDuckUnlocked = () => false,
-    isRabbitUnlocked = () => false
+    isRabbitUnlocked = () => false,
+    isSheepUnlocked = () => false,
+    isPigUnlocked = () => false
 ) {
     const plots = new Map();
 
@@ -317,6 +334,12 @@ export function createFarmingState(
     };
     const rabbitGameplay=createRabbitGameplay({resources:rabbitResources,isUnlocked:rabbitActive});
     const rabbitCounts=()=>({'animal:rabbitCompost':rabbitGameplay.stock().completed});
+    const sheepGameplay=createSheepPreviewCare({resources:berryResources,isUnlocked:()=>isSheepUnlocked()===true});
+    const sheepStock=()=>sheepGameplay.stock();
+    const sheepCounts=()=>({'animal:wool':sheepStock().collected});
+    const pigGameplay=createPigPreviewCare({resources:berryResources,isUnlocked:()=>isPigUnlocked()===true});
+    const pigStock=()=>pigGameplay.stock();
+    const pigCounts=()=>({'animal:pigCompost':pigStock().collected});
     function vegetableSnapshot() {
         return {
             inventory: Object.fromEntries(Object.entries(vegetables).map(([id, v]) => [id, { ...v }])),
@@ -407,10 +430,12 @@ export function createFarmingState(
         return plot ? { ...plot } : null;
     }
 
-    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive(),chickenUnlocked=chickenActive(),duckUnlocked=duckActive(),rabbitUnlocked=rabbitActive()}={}) {
+    function exportSave({orchardUnlocked=orchardActive(),pumpkinUnlocked=pumpkinActive(),chickenUnlocked=chickenActive(),duckUnlocked=duckActive(),rabbitUnlocked=rabbitActive(),sheepUnlocked=isSheepUnlocked()===true,pigUnlocked=isPigUnlocked()===true}={}) {
 
         return {
             inventory: snapshot(),
+            ...(pigUnlocked?{pig:pigGameplay.snapshot()}:{}),
+            ...(sheepUnlocked?{sheep:sheepGameplay.snapshot()}:{}),
             ...(rabbitUnlocked?{rabbit:rabbitGameplay.snapshot()}:{}),
             ...(duckUnlocked?{duck:duckGameplay.snapshot()}:{}),
             ...(chickenUnlocked?{chicken:chickenGameplay.snapshot()}:{}),
@@ -426,6 +451,8 @@ export function createFarmingState(
     }
 
     function restoreSave(data, offlineSeconds = 0) {
+        if(!validatePigSave(data?.pig,isPigUnlocked()===true))return false;
+        if(!validateSheepSave(data?.sheep,isSheepUnlocked()===true))return false;
         if(!validateRabbitSave(data?.rabbit,rabbitActive()))return false;
         if(!validateDuckSave(data?.duck,duckActive()))return false;
         if(!validateChickenSave(data?.chicken,chickenActive()))return false;
@@ -477,6 +504,8 @@ export function createFarmingState(
         if (!chickenGameplay.restore(data.chicken)) return false;
         if (!duckGameplay.restore(data.duck)) return false;
         if (!rabbitGameplay.restore(data.rabbit)) return false;
+        if (!sheepGameplay.restore(data.sheep)) return false;
+        if (!pigGameplay.restore(data.pig)) return false;
         update(normalizeOfflineSeconds(offlineSeconds));
 
         return true;
@@ -553,6 +582,8 @@ export function createFarmingState(
         chickenGameplay.advance(delta);
         duckGameplay.advance(delta);
         rabbitGameplay.advance(delta);
+        sheepGameplay.advance(delta);
+        pigGameplay.advance(delta);
         for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
         for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
     }
@@ -601,7 +632,7 @@ export function createFarmingState(
         orchardGameplay, orchardStock, orchardCounts,
         pumpkinGameplay, pumpkinStock, pumpkinCounts,
         chickenGameplay, chickenStock, chickenCounts,
-        duckGameplay, duckStock, duckCounts, rabbitGameplay, rabbitCounts,
+        duckGameplay, duckStock, duckCounts, rabbitGameplay, rabbitCounts, sheepGameplay, sheepStock, sheepCounts, pigGameplay, pigStock, pigCounts,
         vegetableSnapshot,
         buyVegetableSeeds,
         sellVegetables,
@@ -669,7 +700,9 @@ export function createFarmingSystem({
         () => !!world.getLoadedFarm(5) && world.getFarmStatus(5).unlocked,
         () => !!world.getLoadedFarm(6) && world.getFarmStatus(6).unlocked,
         () => !!world.getLoadedFarm(7) && world.getFarmStatus(7).unlocked,
-        () => !!world.getLoadedFarm(8) && world.getFarmStatus(8).unlocked
+        () => !!world.getLoadedFarm(8) && world.getFarmStatus(8).unlocked,
+        () => !!world.getLoadedFarm(9) && world.getFarmStatus(9).unlocked,
+        () => !!world.getLoadedFarm(10) && world.getFarmStatus(10).unlocked
     );
 
 
@@ -795,6 +828,34 @@ export function createFarmingSystem({
         if(action==='sellCompost')return state.rabbitGameplay.sell(q);
         return 0;
     }
+    let sheepFarm=null;
+    const sheepActive=()=>!!sheepFarm&&world.getFarmStatus(9).unlocked===true;
+    function attachSheepFarm(){
+        if(sheepFarm||!world.getLoadedFarm(9)||!world.getFarmStatus(9).unlocked)return;
+        sheepFarm=world.getLoadedFarm(9);
+        const {tile,layout}=sheepFarm;
+        const add=(type,p)=>targets.push({type,id:type,x:tile.x+p.x,z:tile.z+p.z,range:FARMING_SETTINGS.stationRange});
+        for(const id of ['shop','shelter','feeder'])add('sheep-'+id,layout.approaches[id]);
+        const w=layout.structures.find(s=>s.id==='sheep-water');
+        for(const [x,z] of [[0,-1.6],[0,1.6],[-2,0],[2,0]])add('sheep-water',{x:w.x+x,z:w.z+z});
+    }
+    const sheepTarget=stage=>state.sheepGameplay.getResidents().find(r=>r.stage===stage)??null;
+    const sheepNearby=()=>sheepActive()&&Math.hypot(player.position.x-sheepFarm.tile.x-sheepFarm.layout.approaches.shop.x,player.position.z-sheepFarm.tile.z-sheepFarm.layout.approaches.shop.z)<=FARMING_SETTINGS.stationRange;
+    const sheepTransact=(action,q)=>sheepNearby()?state.sheepGameplay.transact(action,q):0;
+    let pigFarm=null;
+    const pigActive=()=>!!pigFarm&&world.getFarmStatus(10).unlocked===true;
+    function attachPigFarm(){
+        if(pigFarm||!world.getLoadedFarm(10)||!world.getFarmStatus(10).unlocked)return;
+        pigFarm=world.getLoadedFarm(10);
+        const {tile,layout}=pigFarm;
+        const add=(type,p)=>targets.push({type,id:type,x:tile.x+p.x,z:tile.z+p.z,range:FARMING_SETTINGS.stationRange});
+        for(const id of ['shop','shelter','feeder'])add('pig-'+id,layout.approaches[id]);
+        const w=layout.structures.find(s=>s.id==='pig-water');
+        for(const [x,z] of [[0,-1.6],[0,1.6],[-1.8,0],[1.8,0]])add('pig-water',{x:w.x+x,z:w.z+z});
+    }
+    const pigTarget=stage=>state.pigGameplay.getResidents().find(r=>r.stage===stage)??null;
+    const pigNearby=()=>pigActive()&&Math.hypot(player.position.x-pigFarm.tile.x-pigFarm.layout.approaches.shop.x,player.position.z-pigFarm.tile.z-pigFarm.layout.approaches.shop.z)<=FARMING_SETTINGS.stationRange;
+    const pigTransact=(action,q)=>pigNearby()?state.pigGameplay.transact(action,q):0;
     const carrotVisuals=createCarrotVisualFactory();
     const visuals=new Map(plots.map(plot=>[plot.id,carrotVisuals.createCrop(plot)]));
 
@@ -805,7 +866,7 @@ export function createFarmingSystem({
         ['farm-seeds', 'carrotSeed'], ['farm-water', 'water'],
         ['farm-carrots', 'carrot'], ['farm-golden-carrots', 'goldenCarrot'],
         ...getFarmCrops(2).concat(Object.values(BERRY_CROP_DEFINITIONS), Object.values(ORCHARD_CROP_DEFINITIONS), Object.values(PUMPKIN_CROP_DEFINITIONS)).flatMap(crop => [[`farm-${crop.id}-seeds`, `${crop.id}Seed`], [`farm-${crop.id}-produce`, crop.id]])
-        ,['farm-chicken-feed','chickenFeed'],['farm-eggs','egg'],['farm-duck-feed','duckFeed'],['farm-duck-eggs','duckEgg'],['farm-rabbit-compost','rabbitCompost']
+        ,['farm-chicken-feed','chickenFeed'],['farm-eggs','egg'],['farm-duck-feed','duckFeed'],['farm-duck-eggs','duckEgg'],['farm-rabbit-compost','rabbitCompost'],['farm-sheep-feed','sheepFeed'],['farm-sheep-wool','wool'],['farm-pig-feed','pigFeed'],['farm-pig-compost','pigCompost']
     ];
     hud.innerHTML = `
         <div class="farming-inventory">
@@ -842,8 +903,11 @@ export function createFarmingSystem({
 
     function expansionStatus(farmId = null) {
         const inventory = state.snapshot();
+        if(farmId===9 || (farmId===null && sheepActive())){
+            return evaluateExpansion(9,{wool:state.sheepStock().collected},inventory.coins,sheepActive(),world.getFarmStatus(10).unlocked);
+        }
         if(farmId===8 || (farmId===null && rabbitActive())){
-            return evaluateExpansion(8,{carrots:inventory.harvested,rabbitCare:state.rabbitGameplay.stock().completed},inventory.coins,rabbitActive(),false);
+            return evaluateExpansion(8,{carrots:inventory.harvested,rabbitCare:state.rabbitGameplay.stock().completed},inventory.coins,rabbitActive(),world.getFarmStatus(9).unlocked);
         }
         if(farmId===7 || (farmId===null && world.getFarmStatus(7).unlocked)){
             return evaluateExpansion(7,{duckEggs:state.duckStock().collected},inventory.coins,world.getFarmStatus(7).unlocked,world.getFarmStatus(8).unlocked);
@@ -883,11 +947,11 @@ export function createFarmingSystem({
         getExpansion: expansionStatus,
         onExpand(farmId=null) {
             const status = expansionStatus(farmId);
-            if (farmId===7 ? !duckServices.nearby(player.position.x,player.position.z) : farmId===6 ? !chickenServices.nearby(player.position.x,player.position.z) : farmId===5 ? !pumpkinServices.nearby(player.position.x,player.position.z) : farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
+            if (farmId===9 ? !sheepNearby() : farmId===8 ? !rabbitNearby() : farmId===7 ? !duckServices.nearby(player.position.x,player.position.z) : farmId===6 ? !chickenServices.nearby(player.position.x,player.position.z) : farmId===5 ? !pumpkinServices.nearby(player.position.x,player.position.z) : farmId===4 ? !orchardServices.nearby(player.position.x,player.position.z) : farmId===3 ? !berryServices.nearby(player.position.x,player.position.z) : status.farmId>2) return false;
             if (!status.eligible || !onExpansionPurchase(status, state)) return false;
             shopUI.close();
             effects.celebrate(player.position.x, player.position.z);
-            notify(`New Farm Unlocked! ${status.nextFarmId===8?'Rabbit Garden':status.nextFarmId===7?'Duck Pond':status.nextFarmId===6?'Chicken Farm':status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
+            notify(`New Farm Unlocked! ${status.nextFarmId===10?'Pig Farm':status.nextFarmId===9?'Sheep Meadow':status.nextFarmId===8?'Rabbit Garden':status.nextFarmId===7?'Duck Pond':status.nextFarmId===6?'Chicken Farm':status.nextFarmId===5?'Pumpkin Patch':status.nextFarmId===4?'Fruit Orchard':status.nextFarmId===3?'Berry Garden':'Vegetable Patch'} is open!`);
             refresh();
             return true;
         },
@@ -900,7 +964,7 @@ export function createFarmingSystem({
         getPumpkinOffers:()=>pumpkinServices.offers(),
         pumpkinNearby:()=>pumpkinServices.nearby(player.position.x,player.position.z),
         pumpkinTransact:(action,id)=>pumpkinServices.transact(action,id,player.position.x,player.position.z),
-        rabbitNearby,rabbitTransact,
+        rabbitNearby,rabbitTransact, sheepNearby,sheepTransact, pigNearby,pigTransact,
         getDuckOffers:()=>duckServices.offers(),
         duckNearby:()=>duckServices.nearby(player.position.x,player.position.z),
         duckTransact:(action,quantity)=>duckServices.transact(action,quantity,player.position.x,player.position.z),
@@ -937,6 +1001,8 @@ export function createFarmingSystem({
         // Birds roam: use their current positions, not their initial site coordinates.
         // Station actions take priority if a bird wanders near a service counter.
         const staticTarget=findInteraction(targets,player.position.x,player.position.z);
+        if(staticTarget?.type.startsWith('pig-'))return pigActive()?staticTarget:null;
+        if(staticTarget?.type.startsWith('sheep-'))return sheepActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('rabbit-'))return rabbitActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('duck-'))return duckActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('chicken-'))return chickenActive()?staticTarget:null;
@@ -946,8 +1012,10 @@ export function createFarmingSystem({
         })):[];
         const ducks=duckActive()?[...duckFarm.residents.values()].filter(r=>!r.swimming).map(r=>({type:'duck-care',id:r.site.id,x:duckFarm.tile.x+r.group.position.x,z:duckFarm.tile.z+r.group.position.z,range:1.8})):[];
         const rabbits=rabbitActive()?[...rabbitFarm.residents.values()].filter(r=>!r.resting&&!(r.group.position.z>6.1&&r.group.position.x>4.5)).map(r=>({type:'rabbit-care',id:r.site.id,x:rabbitFarm.tile.x+r.group.position.x,z:rabbitFarm.tile.z+r.group.position.z,range:1.8})):[];
+        const sheep=sheepActive()?[...sheepFarm.residents.values()].filter(r=>!r.resting&&r.group.position.z>-5.9).map(r=>({type:'sheep-care',id:r.site.id,x:sheepFarm.tile.x+r.group.position.x,z:sheepFarm.tile.z+r.group.position.z,range:1.8})):[];
+        const pigs=pigActive()?[...pigFarm.residents.values()].filter(r=>!r.resting&&r.group.position.z>-6.0).map(r=>({type:'pig-care',id:r.site.id,x:pigFarm.tile.x+r.group.position.x,z:pigFarm.tile.z+r.group.position.z,range:1.8})):[];
         return findInteraction(
-            [...targets,...birds,...ducks,...rabbits],
+            [...targets,...birds,...ducks,...rabbits,...sheep,...pigs],
             player.position.x,
             player.position.z
         );
@@ -957,13 +1025,45 @@ export function createFarmingSystem({
         if (!target) {
             return {
                 label: 'Explore',
-                hint: rabbitActive()&&world.getCurrentFarm?.()?.id===8?'Walk near a rabbit, carrot bed, feeder, hutch or shop.':duckActive()?'Walk near a duck, feeder, nest or shop.':chickenActive()?'Walk near a chicken, garden plot or station.':'Walk near a garden plot or station.',
+                hint: pigActive()&&world.getCurrentFarm?.()?.id===10?'Walk near a pig, feeder, shelter, water or shop.':sheepActive()&&world.getCurrentFarm?.()?.id===9?'Walk near a sheep, feeder, shelter, water or shop.':rabbitActive()&&world.getCurrentFarm?.()?.id===8?'Walk near a rabbit, carrot bed, feeder, hutch or shop.':duckActive()?'Walk near a duck, feeder, nest or shop.':chickenActive()?'Walk near a chicken, garden plot or station.':'Walk near a garden plot or station.',
                 enabled: false
             };
         }
 
         const inventory = state.snapshot();
 
+        if(target.type.startsWith('pig-')){
+            if(!pigActive())return {label:'Explore',hint:'Pig Farm is locked.',enabled:false};
+            if(target.type==='pig-shop')return {label:'Open Pig Shop',hint:'Buy feed and sell compost.',enabled:pigNearby()};
+            if(target.type==='pig-water')return {label:'Refill Water',hint:'Free water refill.',enabled:inventory.water<FARMING_SETTINGS.waterCapacity};
+            if(target.type==='pig-shelter'){
+                const r=pigTarget('ready');
+                return {label:r?'Collect '+getPigResident(r.id).name+"'s Compost":'Check Shelter',hint:r?'Compost is ready!':'Care for pigs to produce compost.',enabled:!!r};
+            }
+            const r=target.type==='pig-care'?state.pigGameplay.getResident(target.id):pigTarget('waiting');
+            if(!r)return {label:'Pigs cared for',hint:'Wait for compost at the shelter.',enabled:false};
+            const name=getPigResident(r.id).name;
+            if(r.stage==='ready')return {label:'Collect '+name+"'s Compost",hint:'Collect 1 compost.',enabled:true};
+            if(r.stage==='growing')return {label:name+' is cared for',hint:'Compost ready in '+Math.ceil(PIG_CARE.cycleSeconds-r.elapsed)+'s',enabled:false};
+            const stock=state.pigStock();
+            return {label:'Care for '+name,hint:stock.feed<1?'Buy pig feed at the shop.':inventory.water<1?'Refill your watering can.':'Uses 1 feed and 1 water.',enabled:stock.feed>=1&&inventory.water>=1};
+        }
+        if(target.type.startsWith('sheep-')){
+            if(!sheepActive())return {label:'Explore',hint:'Sheep Meadow is locked.',enabled:false};
+            if(target.type==='sheep-shop')return {label:'Open Sheep Shop',hint:'Buy feed and sell wool.',enabled:sheepNearby()};
+            if(target.type==='sheep-water')return {label:'Refill Water',hint:'Free water refill.',enabled:inventory.water<FARMING_SETTINGS.waterCapacity};
+            if(target.type==='sheep-shelter'){
+                const r=sheepTarget('ready');
+                return {label:r?'Collect '+getSheepResident(r.id).name+"'s Wool":'Check Shelter',hint:r?'Wool is ready!':'Care for sheep and their wool will grow.',enabled:!!r};
+            }
+            const r=target.type==='sheep-care'?state.sheepGameplay.getResident(target.id):sheepTarget('waiting');
+            if(!r)return {label:'Sheep cared for',hint:'Wait for wool to grow.',enabled:false};
+            const name=getSheepResident(r.id).name;
+            if(r.stage==='ready')return {label:'Collect '+name+"'s Wool",hint:'Collect 2 wool.',enabled:true};
+            if(r.stage==='growing')return {label:name+' is cared for',hint:'Wool ready in '+Math.ceil(SHEEP_CARE.cycleSeconds-r.elapsed)+'s',enabled:false};
+            const stock=state.sheepStock();
+            return {label:'Care for '+name,hint:stock.feed<1?'Buy sheep feed at the shop.':inventory.water<1?'Refill your watering can.':'Uses 1 feed and 1 water.',enabled:stock.feed>=1&&inventory.water>=1};
+        }
         if(target.type.startsWith('rabbit-')){
             if(!rabbitActive())return {label:'Explore',hint:'Rabbit Garden is locked.',enabled:false};
             if(target.type==='rabbit-shop')return {label:'Open Rabbit Shop',hint:'Buy carrot seeds and sell compost.',enabled:rabbitNearby()};
@@ -1260,6 +1360,28 @@ export function createFarmingSystem({
             setText(missionDescription,ready>0?'Compost ready! '+ready+' at the hutch.':'Grow carrots and care for your rabbits!');
             setText(missionProgress,'Carrots: '+inventory.harvested+'/20 | Care: '+rs.completed+'/10 | Coins: '+inventory.coins+'/700');
         }
+        attachSheepFarm();
+        const sheepHere=sheepActive()&&world.getCurrentFarm?.()?.id===9;
+        const sheepStock=state.sheepStock();
+        updateInventoryItem('farm-sheep-feed',sheepStock.feed,sheepActive());
+        updateInventoryItem('farm-sheep-wool',sheepStock.produce,sheepActive());
+        if(sheepHere){
+            const flock=state.sheepGameplay.getResidents(),stock=state.sheepStock();
+            for(const r of flock)sheepFarm.setFleece(r.id,state.sheepGameplay.fleece(r.id));
+            if(missionTitle)setText(missionTitle,'Sheep Meadow');
+            setText(missionDescription,'Care for your sheep and collect wool!');
+            setText(missionProgress,'Feed: '+stock.feed+' | Wool: '+stock.produce+' | Collected: '+stock.collected+'/25 | Coins: '+inventory.coins+'/850');
+        }
+        attachPigFarm();
+        const pigHere=pigActive()&&world.getCurrentFarm?.()?.id===10,ps=state.pigStock();
+        updateInventoryItem('farm-pig-feed',ps.feed,pigActive());
+        updateInventoryItem('farm-pig-compost',ps.produce,pigActive());
+        if(pigHere){
+            const ready=state.pigGameplay.getResidents().filter(r=>r.stage==='ready').length;
+            if(missionTitle)setText(missionTitle,'Pig Farm');
+            setText(missionDescription,ready>0?'Compost ready! '+ready+' at the shelter.':'Care for your pigs and collect compost!');
+            setText(missionProgress,'Feed: '+ps.feed+' | Compost: '+ps.produce+' | Care: '+ps.collected+'/30 | Coins: '+inventory.coins+'/1000');
+        }
         const action=describe(currentTarget());
 
         setText(button, action.label);
@@ -1289,6 +1411,50 @@ export function createFarmingSystem({
             return false;
         }
 
+        if(target.type.startsWith('pig-')){
+            if(!pigActive())return false;
+            if(target.type==='pig-shop')return shopUI.open('pig');
+            if(target.type==='pig-water'){
+                if(!state.refillWater())return false;notify('Watering can filled!');
+            }else{
+                const r=target.type==='pig-care'?state.pigGameplay.getResident(target.id):
+                    target.type==='pig-shelter'?pigTarget('ready'):pigTarget('waiting');
+                if(!r)return false;
+                if(r.stage==='ready'){
+                    const first=state.pigStock().collected===0;
+                    if(!state.pigGameplay.collect(r.id))return false;
+                    if(first)onDiscovery({key:'animal:pigCompost',id:'pigCompost'});
+                    onHarvest({id:'pigCompost',quantity:PIG_CARE.yieldPerCycle,discovery:first,completed:false});
+                    notify(getPigResident(r.id).name+' helped make '+PIG_CARE.yieldPerCycle+' compost!');
+                }else{
+                    if(!state.pigGameplay.care(r.id))return false;
+                    pigFarm.showCareHearts(r.id);notify(getPigResident(r.id).name+' has food and water!');
+                }
+            }
+            refresh();onProgressChange();return true;
+        }
+        if(target.type.startsWith('sheep-')){
+            if(!sheepActive())return false;
+            if(target.type==='sheep-shop')return shopUI.open('sheep');
+            if(target.type==='sheep-water'){
+                if(!state.refillWater())return false;notify('Watering can filled!');
+            }else{
+                const r=target.type==='sheep-care'?state.sheepGameplay.getResident(target.id):
+                    target.type==='sheep-shelter'?sheepTarget('ready'):sheepTarget('waiting');
+                if(!r)return false;
+                if(r.stage==='ready'){
+                    const first=state.sheepStock().collected===0;
+                    if(!state.sheepGameplay.collect(r.id))return false;
+                    if(first)onDiscovery({key:'animal:wool',id:'wool'});
+                    onHarvest({id:'wool',quantity:SHEEP_CARE.yieldPerCycle,discovery:first,completed:false});
+                    notify(getSheepResident(r.id).name+' provided '+SHEEP_CARE.yieldPerCycle+' wool!');
+                }else{
+                    if(!state.sheepGameplay.care(r.id))return false;
+                    sheepFarm.showCareHearts(r.id);notify(getSheepResident(r.id).name+' has food and water!');
+                }
+            }
+            refresh();onProgressChange();return true;
+        }
         if(target.type.startsWith('rabbit-')){
             if(!rabbitActive())return false;
             if(target.type==='rabbit-shop')return shopUI.open('rabbit');
