@@ -1,3 +1,4 @@
+import {installFarmCulling} from './world/farm-culling.js';
 import {createDisplay} from './ui/display.js';
 import {daylightMeter} from './ui/daylight.js';
 import {farmLighting} from './world/soft-light.js';
@@ -109,6 +110,7 @@ function initialize() {
         testExpansion, sheepPreview: orchardEnabled, pigPreview: orchardEnabled, dairyPreview: orchardEnabled, horsePreview: orchardEnabled, tropicalPreview: orchardEnabled, junglePreview: orchardEnabled, finalePreview: orchardEnabled
     });
 
+    installFarmCulling(scene,world);
     const {
         level,
         garden,

@@ -72,3 +72,21 @@ assert.ok(lanterns.children[1].count>=42&&lanterns.children[2].visible);
 light.update(30,0);assert.ok(!lanterns.children[2].visible);
 toggle('night');assert.equal(settings['gg-night'],'Off');weather.nightfall=true;p.set(0,.1,8);tick(100);assert.ok(!actor.visible);
 console.log('PASS 15 masks, light cycle, farmhouse toss, replanting, bridge pursuit, indoor refuge, dawn escape and disabled chase');
+import {installFarmCulling} from '../src/world/farm-culling.js';
+installFarmCulling(scene,world);
+const view=new T.OrthographicCamera(-15,15,15,-15,.1,150);
+scene.updateMatrixWorld(true);
+let skipped=0;
+for(const tile of world.tiles){
+ view.position.set(tile.x+25,32,tile.z+36);
+ view.lookAt(tile.x,0,tile.z);
+ view.updateMatrixWorld();
+ scene.onBeforeRender(null,scene,view);
+ assert(world.getLoadedFarm(tile.id).garden.group.visible);
+ const off=world.tiles.filter(t=>!world.getLoadedFarm(t.id).garden.group.visible);
+ assert(off.length>0);
+ skipped+=off.length;
+ scene.onAfterRender();
+ assert(world.tiles.every(t=>world.getLoadedFarm(t.id).garden.group.visible));
+}
+console.log('PASS 15 camera centers, restored groups, skipped',skipped,'of 225 farm visits');

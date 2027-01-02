@@ -232,24 +232,20 @@ export function createWorldRuntime(scene, options = {}) {
         jefe.update(delta);
         flyover(delta,p,sound,dogs.sheltered);
         ground.userData.updateRiver(delta,p,sound,dogs.sheltered);
-        // Animate the flock only while the player is on the farm.
-        if(getCurrentFarm()?.id===15)loadedFarms.get(15).animate(delta,props.player.position);
-        if(getCurrentFarm()?.id===14)loadedFarms.get(14).animate(delta,props.player.position);
+        // One tile lookup for all animal and jungle animations.
+        const farm=getCurrentFarm();
+        if(!farm)return;
+        if(farm.id===15||farm.id===14)farm.animate(delta,p);
         if(shelters.active)return;
-        const birdFarm=loadedFarms.get(6);
-        if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
-        const duckFarm=loadedFarms.get(7);
-        if(duckFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===7)duckFarm.updateDuckVisuals(delta);
-        const rabbitFarm=loadedFarms.get(8);
-        if(rabbitFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===8)rabbitFarm.updateRabbitVisuals(delta);
-        const sheepFarm=loadedFarms.get(9);
-        if(sheepFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===9)sheepFarm.updateSheepVisuals(delta);
-        const ranch=loadedFarms.get(12);
-        if(ranch && findFarmAt(props.player.position.x,props.player.position.z)?.id===12)ranch.updateHorseVisuals(delta);
-        const dairy=loadedFarms.get(11);
-        if(dairy && findFarmAt(props.player.position.x,props.player.position.z)?.id===11)dairy.updateDairyVisuals(delta);
-        const pigFarm=loadedFarms.get(10);
-        if(pigFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===10)pigFarm.updatePigVisuals(delta);
+        switch(farm.id){
+            case 6: farm.updateChickenVisuals(delta); break;
+            case 7: farm.updateDuckVisuals(delta); break;
+            case 8: farm.updateRabbitVisuals(delta); break;
+            case 9: farm.updateSheepVisuals(delta); break;
+            case 10: farm.updatePigVisuals(delta); break;
+            case 11: farm.updateDairyVisuals(delta); break;
+            case 12: farm.updateHorseVisuals(delta); break;
+        }
     }
     if(options.testExpansion===true) commitExpansion(prepareExpansion(),false);
 

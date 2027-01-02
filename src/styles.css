@@ -1540,7 +1540,19 @@ body {
     min-width: 44px;
     height: 44px;
     padding: 0;
-    transform: translateX(-84px);
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+    margin-left: auto;
+}
+.game-header .game-brand { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:480px) {
+    .game-header { gap: 6px; }
+    .game-header .game-brand { font-size: 14px; }
+}
+.camera-recenter[data-pad-key]::after {
+    content: ' ' attr(data-pad-key);
+    font-weight: 900;
 }
 .game-audio-button svg {display:block;margin:auto;pointer-events:none}
 .quick-audio {

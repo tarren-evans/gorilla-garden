@@ -1,3 +1,4 @@
+import {elevation} from './homestead-layout.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -84,6 +85,7 @@ function makeMerchant(parent){
 export function createJefe(parent,player,nav){
  const {actor,body,legs}=makeMerchant(parent);
  const route=createRoute(nav),p=actor.position;
+ function ground(){p.y=.1+elevation(p.x,p.z);}
  p.set(7,.1,-7);
  actor.rotation.y=Math.PI;
  let arrived=false,goal=null,stops=[],index=0,destination=1,wait=5,stride=0;
@@ -131,7 +133,7 @@ export function createJefe(parent,player,nav){
     const q=stops[0],t=Math.min(1,dt*1.55/Math.max(.001,distance(q)));
     const next=nav.move(p.x,p.z,(q.x-p.x)*t,(q.z-p.z)*t);
     dx=next.x-p.x;dz=next.z-p.z;
-    p.x=next.x;p.z=next.z;
+    p.x=next.x;p.z=next.z;ground();
     if(distance(q)<.01)stops.shift();
     else if(Math.hypot(dx,dz)<.0001)stops=[];
     if(!stops.length)wait=3;
@@ -149,6 +151,7 @@ export function createJefe(parent,player,nav){
  }
  return {update,nearby,actor,route,get transformed(){return transformed;},
   setNight(value){
+   if(!value)ground();
    transformed=value;stops=[];goal=null;wait=2;
    actor.visible=!value&&distance(player.position)<52;
    actor.scale.setScalar(1);body.position.y=0;

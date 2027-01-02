@@ -136,7 +136,8 @@ export function createGameNavigation({
     const mix = document.createElement('dialog');
     mix.className = 'quick-audio';
     mix.setAttribute('aria-labelledby','audio-title');
-    app.append(gear,mix);
+    app.querySelector('.level-badge').before(gear);
+    app.append(mix);
     gear.onclick = () => {
         if (!state.isPlaying() || app.querySelector('dialog[open]') || app.classList.contains('farm-shop-open')) return;
         mix.innerHTML = '<h2 id="audio-title">Paused · Farm settings</h2>'+(display?.settings()??'')+audio.settings(true)+lighting.settings()+

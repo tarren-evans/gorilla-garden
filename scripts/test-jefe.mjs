@@ -43,3 +43,11 @@ const full=createRoute(navigation)(p,goal,1100);
 assert(full.length>0);
 assert.deepEqual(route(p,goal,1100),full);
 console.log('PASS Jefe patrol, conversations, farm facts and incremental paths across 15 farms');
+import {elevation} from '../src/world/homestead-layout.js';
+for(const [x,z] of [[60,-40],[30,-31],[7,-7]]){
+ jefe.setNight(true);
+ p.set(x,4.6,z);
+ jefe.setNight(false);
+ assert.equal(p.y,.1+elevation(x,z));
+}
+console.log('PASS Jefe dawn height on hill, slope and farm');

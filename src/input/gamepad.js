@@ -1,9 +1,10 @@
 // Standard browser layout shared by Xbox, DualShock / DualSense and
 // handhelds in Xbox mode. Keep edge actions separate from held movement.
+const deadZone=.30;
 export function stick(x=0,y=0){
  const length=Math.hypot(x,y);
- if(!Number.isFinite(length)||length<=.18)return {x:0,y:0};
- const scale=Math.min(1,(length-.18)/.82)/length;
+ if(!Number.isFinite(length)||length<=deadZone)return {x:0,y:0};
+ const scale=Math.min(1,(length-deadZone)/(1-deadZone))/length;
  return {x:x*scale,y:y*scale};
 }
 // Contact Imminent uses these printed button positions for the RG556 in Xbox mode.
@@ -15,9 +16,9 @@ export function samplePad(pad,swap=false,rg=isRG556(pad.id)){
  const right=stick(pad.axes[2],pad.axes[3]);
  const dx=Number(down(15))-Number(down(14)),dy=Number(down(13))-Number(down(12));
  const move=dx||dy?stick(dx,dy):left;
- return {move:{x:move.x,y:-move.y,sprint:down(10)},right,
+ return {move:{x:move.x,y:-move.y||0,sprint:down(10)},right,
   confirm:down(reverse?1:0),back:down(reverse?0:1),bag:down(rg?3:2),map:down(rg?2:3),trigger:down(7),
-  camera:down(4),mix:down(9),home:down(8),center:down(11)};
+  camera:down(4),mix:down(9),home:down(8),center:down(5)};
 }
 function visibleControls(root){
  return [...root.querySelectorAll('button:enabled,input:enabled,summary,a[href]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
@@ -40,7 +41,7 @@ export function padLabels(id='',swap=false){
  const ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(id);
  const [bottom,right,bag,map,view,trigger,pause,home]=ps?
   ['✕','○','□','△','L1','R2','Options','Share/Create']:['A','B','X','Y','LB','RT','Start','Select/View'];
- return {use:swap?right:bottom,back:swap?bottom:right,bag,map,view,trigger,pause,home};
+ return {use:swap?right:bottom,back:swap?bottom:right,bag,map,view,trigger,pause,home,center:ps?'R1':'RB'};
 }
 export function connectPad({touch,navigation,book,farming,camera,overhead,locked,storage}){
  const idle={x:0,y:0};
@@ -77,6 +78,7 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
  function hints(keys){
   badge('.bag-toggle:not(.map-key)',keys?.bag);
   badge('.map-key',keys?.map);
+  badge('#camera-recenter',keys?.center);
   badge('#game-audio-button',keys?.pause);
   badge('#game-home-button',rg&&keys?'Select':keys?.home);
  }
@@ -108,7 +110,7 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
   guide=document.getElementById('swap-pad');
   if(!guide)return;
   q('[data-pad-status]').textContent=pad?'Connected · '+pad.id.slice(0,56):'Press a controller button to connect. On RG556, try Xbox mode.';
-  q('[data-pad-guide]').textContent=use+' choose · '+use+' or '+trigger+' interact · '+back+' back · '+bag+' bag · '+map+' map · click L3 while moving to sprint · '+view+' view · '+pause+' pause/settings · '+home+' home. Left stick or D-pad moves. Right stick looks, pans or scrolls. Press it to recenter.';
+  q('[data-pad-guide]').textContent=use+' choose · '+use+' or '+trigger+' interact · '+back+' back · '+bag+' bag · '+map+' map · click L3 while moving to sprint · '+view+' view · '+pause+' pause/settings · '+home+' home. Left stick or D-pad moves. Right stick looks, pans or scrolls. Press '+labels.center+' to recenter.';
   q('#layout-pad').textContent='Layout · '+(layout==='auto'?'Auto ('+(rg?'RG556':'Standard')+')':layout==='rg556'?'RG556':'Standard');
   q('#swap-pad').textContent='Swap '+use+' and '+back;
   q('#invert-pad').textContent='Invert look · '+(invert?'On':'Off');
@@ -130,9 +132,9 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(document.hidden||(!native&&!document.hasFocus())){if(index!==-1)reset();return;}
   let pads=[];
-  try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{}
+  if(!native)try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{}
   if(native)pads=[native];
-  const pad=pads.find(p=>p.buttons.some(b=>b.pressed)||p.axes.slice(0,4).some(a=>Math.abs(a)>.24))??pads.find(p=>p.index===index)??pads[0];
+  const pad=pads.find(p=>p.buttons.some(b=>b.pressed)||Math.hypot(p.axes[0],p.axes[1])>deadZone||Math.hypot(p.axes[2],p.axes[3])>deadZone)??pads.find(p=>p.index===index)??pads[0];
   touch.setControllerPresent(!!pad);
   if(!pad&&!backRequested){
    if(index!==-1)reset();

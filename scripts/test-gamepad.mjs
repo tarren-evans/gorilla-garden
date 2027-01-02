@@ -9,7 +9,7 @@ for(const pressed of [[0,10],[1,10]]){
  assert(s.right.x>0&&s.right.y<0);
  assert(Math.hypot(s.move.x,s.move.y)<=1.00001);
 }
-for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[7,'trigger'],[8,'home'],[9,'mix'],[11,'center']]){
+for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[7,'trigger'],[8,'home'],[9,'mix'],[5,'center']]){
  const buttons=[];buttons[index]={value:1};const sample=samplePad({axes:[],buttons});
  assert(sample[key]&&!sample.move.sprint);
  assert.equal(Object.values(sample).filter(v=>v===true).length,1);
@@ -27,6 +27,7 @@ for (const [i,x,y] of [[12,0,1],[13,0,-1],[14,-1,0],[15,1,0]]){
 }
 
 // Run the real polling loop against a simulated controller.
+let centers=0;
 let tick, time=0, hits=0, connected;
 const buttons=Array.from({length:16},()=>({pressed:false}));
 const pad={buttons,axes:[0,0,0,0],id:'Xbox',index:0,connected:true};
@@ -37,10 +38,17 @@ globalThis.document=Object.assign(new EventTarget(),{
  body:{dataset:{},style:{setProperty(){}}}
 });
 Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
-const input=connectPad({navigation:{isPlaying:()=>true},locked:()=>false,
+const input=connectPad({overhead:{recenter:()=>centers++},navigation:{isPlaying:()=>true},locked:()=>false,
  touch:{setControllerPresent:p=>{connected=p;}},farming:{interact:()=>hits++}});
 const frame=()=>tick(time+=16);
 frame();assert(connected);
+pad.axes.splice(0,4,.2,-.2,-.25,.13);
+buttons[11].pressed=true;frame();
+assert.equal(centers,0);assert.equal(input.direction().x,0);assert.equal(input.direction().y,0);
+buttons[11].pressed=false;buttons[5].pressed=true;frame();frame();
+assert.equal(centers,1);buttons[5].pressed=false;pad.axes.fill(0);frame();
+assert.equal(padLabels('DualSense').center,'R1');
+assert.equal(stick(1,0).x,1);assert(stick(.31,0).x>0);
 buttons[7].pressed=true;
 for(let i=0;i<20;i++)frame();
 assert.equal(hits,1);
