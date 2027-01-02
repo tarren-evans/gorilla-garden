@@ -42,9 +42,9 @@ export function emberWatch(notes,state,targets){
  }
  function douse(t){
   if(!burning(t))return 0;
-  const e=notes.embers,n=e.fires.length;
-  e.fires=e.fires.filter(k=>!k.startsWith(cropFarm[t.type]+'/'));
-  return n-e.fires.length;
+  const id=key(t);
+  notes.embers.fires=notes.embers.fires.filter(k=>k!==id);
+  return 1;
  }
  function update(enabled){
   const e=notes.embers,time=notes.time;

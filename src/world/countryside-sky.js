@@ -77,5 +77,22 @@ vec3 ray=normalize(direction);
   clouds.material.color.setHex(0xfffdf6).lerp(pale,w).lerp(night,n).multiplyScalar(1-.91*gloom);
  }
  tint(0,0,0);
- return {tint,update,setCloudVisibility,follow(camera){dome.position.copy(camera.position);}};
+ // First-person sightlines can span all five farm columns. Fade the
+ // second ring into the horizon before clipping. Other views share this
+ // scene and must retain their own projection, sky and fog distances.
+ function renderFirstPerson(renderer,camera){
+  const fog=scene.fog,near=fog.near,far=fog.far,clip=camera.far;
+  camera.far=60;
+  camera.updateProjectionMatrix();
+  fog.near=29;fog.far=58;
+  dome.scale.setScalar((camera.far-1)/SKY.radius);
+  try{renderer.render(scene,camera);}
+  finally{
+   dome.scale.setScalar(1);
+   fog.near=near;fog.far=far;
+   camera.far=clip;
+   camera.updateProjectionMatrix();
+  }
+ }
+ return {tint,update,setCloudVisibility,renderFirstPerson,follow(camera){dome.position.copy(camera.position);}};
 }

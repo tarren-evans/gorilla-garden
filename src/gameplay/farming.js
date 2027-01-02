@@ -1217,7 +1217,7 @@ export function createFarmingSystem({
     function describe(target) {
         if(resting(target))return {label:'Sleeping',hint:'Everyone is safe. Come back in the morning!',enabled:false};
         if(!target&&world.sheltered&&!world.homestead?.userData.house?.inside(player.position))return {label:'Explore',hint:'Animals are tucked in. Head inside to sleep!',enabled:false};
-        if(chase?.burning?.(target))return {label:'Put out fire',hint:'One splash saves this farm!',enabled:true};
+        if(chase?.burning?.(target))return {label:'Put out fire',hint:'One splash saves this plot!',enabled:true};
         if(chase?.blocked(target))return {label:'Replant',hint:'Plant again to fix this bed.',enabled:true};
         if(target?.type==="book")return target;
         if(target?.type==="play")return world.playground.describe();
@@ -1725,7 +1725,7 @@ export function createFarmingSystem({
         }
         if(world.homestead?.userData.house?.inside(player.position)){
             setText(missionTitle,'Home · Day '+(getBook()?.day??1));
-            setText(missionDescription,'Bed to sleep · Stove for treats');
+            setText(missionDescription,'Bed to sleep · Oven for treats');
             setText(missionProgress,'Dresser to decorate');
         }else if(world.isAtHome?.()&&player.position.z<-57){
             setText(missionTitle,'Backyard playground');
@@ -1762,7 +1762,7 @@ export function createFarmingSystem({
         if(resting(target))return false;
         if(chase?.burning?.(target)){
             chase.douse(target);playWaterEffect(target);cue('water');
-            notify('Fire out! This farm is safe.');refresh();onProgressChange();return true;
+            notify('Fire out! Plot saved.');refresh();onProgressChange();return true;
         }
         if(chase?.blocked(target)){
             if(!chase.replant(target)){notify('Get seeds at the General Store.');return false;}

@@ -15,7 +15,10 @@ for(let i=0;i<24;i++)fire.work();
 fire.update(true);assert.equal(fire.active().length,3);
 const loaded=fieldNotes(JSON.parse(JSON.stringify(notes)));
 fire=emberWatch(loaded,state,targets);
-assert.equal(fire.douse(targets[1]),3);
+assert.equal(fire.douse(targets[1]),1);
+assert.deepEqual(fire.active(),[targets[0],targets[2]]);
+assert.equal(fire.douse(targets[1]),0);
+assert.deepEqual(emberWatch(fieldNotes(JSON.parse(JSON.stringify(loaded))),state,targets).active(),fire.active());
 loaded.time=240;fire.update(true);assert.equal(fire.active().length,3);
 loaded.embers=emberState();loaded.time=0;fire.update(true);
 assert.ok(!fire.active().length&&state.getPlot(1).stage==='mature');
@@ -46,6 +49,13 @@ assert.equal(new Set(multi.active().map(t=>t.type)).size,3);
 notes.embers=emberState({work:25});
 for(notes.time=212;notes.time<334;notes.time++)multi.update(true);
 assert.equal(multi.active().length,42);
-assert.equal(multi.douse(all[7]),6);
+assert.equal(multi.douse(all[7]),1);
+assert.deepEqual(multi.active(),all.filter(t=>t!==all[7]));
+for(const t of all.filter(t=>t.id===2)){
+ assert.equal(multi.douse(t),1);
+ assert(!multi.burning(t));
+ assert(multi.burning(all.find(a=>a.type===t.type&&a.id===3)));
+}
+assert.equal(multi.active().length,34);
 multi.update(false);assert.equal(multi.active().length,0);
 console.log('PASS warning, intensity, save, sleep, rescue, loss, seed recovery and all seven crop farms');

@@ -291,6 +291,7 @@ function initialize() {
         viewport,
         button: document.querySelector('#camera-toggle'),
         getLookSensitivity: preferences.getLookSensitivity,
+        getControllerSensitivity: preferences.getControllerSensitivity,
         onChange() {
             suspendMovement();
             overheadControls.update();
@@ -695,7 +696,7 @@ function initialize() {
                 if(Math.abs(indoorZoom-1)<.001)indoorZoom=1;
                 view.zoom=base*indoorZoom;view.updateProjectionMatrix();
                 try{renderer.render(scene,view);}finally{view.zoom=base;view.updateProjectionMatrix();}
-            }else renderer.render(scene,view);
+            }else sky.renderFirstPerson(renderer,view);
             return;
         }
 

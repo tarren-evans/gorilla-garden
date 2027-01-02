@@ -5,8 +5,9 @@ export function createMarket({app,state,world,near,persist,progress,expand,fact,
  const panel=document.createElement('dialog');
  panel.className='garden-market';
  panel.setAttribute('aria-labelledby','market-name');
- panel.innerHTML='<header><h2 id="market-name"></h2><strong></strong><button data-cmd="close">Close</button></header><div class="market-scroll"></div><footer role="status"></footer>';
+ panel.innerHTML='<header><h2 id="market-name"></h2><strong class="market-balance">'+itemIconMarkup('credits')+'<span aria-hidden="true">&times;</span><span data-credit-count></span></strong><button data-cmd="close">Close</button></header><div class="market-scroll"></div><footer role="status"></footer>';
  app.append(panel);
+ const balance=panel.querySelector('.market-balance'),amount=panel.querySelector('[data-credit-count]');
  const list=panel.querySelector('.market-scroll'),message=panel.querySelector('footer');
  let mode,local,tab,story,lastCoins;
  const rows=()=>marketRows(state,world.getLoadedFarmIds(),mode,local);
@@ -18,7 +19,8 @@ export function createMarket({app,state,world,near,persist,progress,expand,fact,
  function draw(){
   const coins=state.snapshot().coins;
   lastCoins=coins;
-  panel.querySelector('strong').textContent=coins+' coins';
+  amount.textContent=String(coins);
+  balance.setAttribute('aria-label',coins+' CamCam Credits');
   const offers=rows().filter(r=>r.action===tab);
   let content='';
   if(mode==='store')content='<nav>'+['buy','sell'].map((id,i)=>

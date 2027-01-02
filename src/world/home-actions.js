@@ -7,27 +7,49 @@ const shots={
  bed:[[-.48,3.68,-4.3],[-3.49,1.55,-6.12],3.75],
  sofa:[[-.8,2.63,-5.66],[-2.9,1.66,-2.96],3.15],
  hearth:[[.26,2.79,-4.09],[-1.79,1.61,-6.6],2.65],
- kitchen:[[.21,3.42,-4.22],[2.93,1.83,-6.36],3.45]
+ kitchen:[[3.4,3.5,-5.25],[2.45,1.35,-6.35],6.85]
 };
 export function homeActions(root,avatar){
  const camera=new T.PerspectiveCamera(51,1,.035,100);
  const stage=new T.Group();root.add(stage);stage.visible=false;
- const tray=new T.Group();stage.add(tray);
- const pan=new T.Mesh(new T.BoxGeometry(.94,.045,.57),new T.MeshLambertMaterial({color:0x42342e}));
+ const tray=new T.Group();tray.name='Baking tray';stage.add(tray);
+ const raw=new T.Color(0xffde99),baked=new T.Color(0xc67530);
+ const down=new T.Vector3(0,-1,0),reachTarget=new T.Vector3(),gripPoint=new T.Vector3();
+ const aim=new T.Quaternion();
+ let ready;
+ const pan=new T.Mesh(new T.BoxGeometry(.78,.045,.5),new T.MeshLambertMaterial({color:0x42342e}));
  tray.add(pan);
  const biscuit=new T.CylinderGeometry(.087,.096,.048,10);
  const dough=new T.MeshLambertMaterial({color:0xe5ac63});
- for(const x of [-.28,0,.28]){
+ for(const x of [-.245,0,.245]){
   const treat=new T.Mesh(biscuit,dough);treat.position.set(x,.064,0);tray.add(treat);
  }
- let id,elapsed,kid,hips,arms,eyes;
+ let id,elapsed,kid,hips,arms,eyes,sleep;
+ // The next day is already saved. Keep the current sky until the quilt
+ // animation fades out, even if rendering stalls or the scene is closed.
+ function morning(){
+  if(!sleep?.reset)return;
+  sleep.reset();
+  sleep.reset=null;
+ }
  function finish(){
+  if(id==='kitchen'){
+   root.userData.house.setOven();
+   ready=null;tray.visible=false;dough.emissive.setHex(0);
+  }
+  if(sleep){
+   morning();
+   sleep.shade.remove();
+   sleep=null;
+  }
   if(kid)stage.remove(kid);
   kid=null;stage.visible=false;id=null;
  }
- function start(action){
+ function start(action,transition){
   if(id||!shots[action])return;
   id=action;elapsed=0;
+  if(id==='bed')sleep=transition;
+  if(id==='kitchen')ready=transition?.ready;
   kid=avatar.clone(true);stage.add(kid);stage.visible=kid.visible=true;
   const rig=kid.getObjectByName('Walk Rig');
   rig.position.set(0,0,0);rig.rotation.set(0,0,0);
@@ -59,6 +81,12 @@ export function homeActions(root,avatar){
   let arm=0,hip=0;
   kid.rotation.set(0,pi,0,'YXZ');
   if(id==='bed'){
+   if(sleep){
+    const fade=ease(t,1.2,2.35)*(1-ease(t,2.7,3.65));
+    sleep.shade.style.opacity=String(fade);
+    if(t>=2.5)morning();
+    if(t>=3.35&&sleep.greet){sleep.greet();sleep.greet=null;}
+   }
    // Lower onto the quilt, pivot at the waist and close both eyes.
    const a=pose*pi/2;
    kid.rotation.set(-a,0,0,'YXZ');
@@ -74,17 +102,54 @@ export function homeActions(root,avatar){
    kid.position.set(-1.73,.46+breathe,-6.13);
    arm=-pose*(1.27+.11*Math.sin(t*7));
   }else{
-   const reach=ease(t,0,.58)*(1-ease(t,2.75,3.39));
-   const lift=ease(t,1.57,2.14)*(1-ease(t,2.36,2.98));
-   kid.position.set(2.98,.46,-5.79-.15*reach);
-   kid.rotation.x=.11*reach;
-   arm=-reach*(1.47+.16*Math.sin(t*9)+.33*lift);
-   tray.position.set(2.98,1.66+.43*lift,-6.99+.23*reach+.11*lift);
-   dough.color.setHex(t<1.6?0xffde99:0xbb6627);
+   // Load and unload along the same path. The rack can only slide
+   // through the doorway after the door has folded fully down.
+   const phase=Math.min(t,duration-t);
+   const open=ease(phase,.1,.77)*(1-ease(phase,2.48,3.02));
+   const rack=ease(phase,.78,1.18)*(1-ease(phase,2.02,2.45));
+   const heat=ease(phase,2.94,3.28);
+   const brown=ease(t,3.02,3.84);
+   const carry=ease(phase,1.04,1.98);
+   const out=ease(phase,1.08,1.5);
+   const lower=ease(phase,1.53,1.98);
+   const lift=.14*Math.sin(pi*carry);
+   root.userData.house.setOven(open,rack,heat);
+   tray.position.set(1.79+1.01*ease(phase,1.35,1.97),
+    1.63+lift-.663*lower,phase>=1.98?-7.12+.91*rack:-7.02+.81*out);
+   dough.color.copy(raw).lerp(baked,brown);
+   dough.emissive.setRGB(.48*heat,.14*heat,.016*heat);
+   for(const treat of tray.children)if(treat!==pan)treat.scale.y=1+.48*brown;
+   const bend=ease(phase,1.35,1.97)*(1-ease(phase,2.55,3.16));
+   const closeup=ease(phase,2,2.99);
+   camera.position.set(3.4-.05*closeup,3.5-2.02*closeup,-5.25+.55*closeup).add(root.position);
+   camera.lookAt(2.45+root.position.x+.28*closeup,1.35+root.position.y-.28*closeup,-6.35+root.position.z-.46*closeup);
+   kid.position.set(1.5+.18*bend,.46-.12*bend,-5.96+.22*bend);
+   kid.rotation.y=pi-.53*ease(phase,.05,.69)+.51*ease(phase,.87,1.1)-.93*ease(phase,1.39,1.92);
+   kid.rotation.x=.12+.44*bend;
+   hip=-1.32*bend;
+   const grip=ease(phase,.03,.18)*(1-ease(phase,2.99,3.24));
+   const gripTray=ease(phase,.72,1.03)*(1-ease(phase,1.96,2.16));
+   const gripRack=ease(phase,1.95,2.12)*(1-ease(phase,2.38,2.56));
+   for(const limb of arms){
+    limb.rotation.set(0,0,0);
+    const side=Math.sign(limb.position.x);
+    reachTarget.set(2.8-side*.29,.64+.66*Math.cos(open*pi/2)-.087*Math.sin(open*pi/2),
+      -6.595+.66*Math.sin(open*pi/2)+.087*Math.cos(open*pi/2));
+    reachTarget.lerp(tray.position,gripTray);
+    reachTarget.x-=side*.35*gripTray;
+    reachTarget.y+=.02*gripTray;
+    reachTarget.z+=.19*gripTray;
+    reachTarget.lerp(gripPoint.set(2.8-side*.31,.96,-6.755+.91*rack),gripRack);
+    reachTarget.sub(kid.position).applyQuaternion(aim.copy(kid.quaternion).invert()).sub(limb.position);
+    aim.setFromUnitVectors(down,reachTarget.normalize());
+    limb.quaternion.slerp(aim,grip);
+   }
+   for(const limb of hips)limb.rotation.x=hip;
+   if(t>=5.1&&ready){ready();ready=null;}
+   return;
   }
   for(const [i,limb] of arms.entries()){
    limb.rotation.set(arm,0,(i?1:-1)*.09*pose);
-   if(id==='kitchen')limb.rotation.y=(i?-1:1)*pose*.24;
   }
   for(const limb of hips)limb.rotation.set(hip,0,0);
  }

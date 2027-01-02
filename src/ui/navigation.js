@@ -137,13 +137,43 @@ export function createGameNavigation({
     mix.className = 'quick-audio';
     mix.setAttribute('aria-labelledby','audio-title');
     app.querySelector('.level-badge').before(gear);
-    app.append(mix);
+    const controller=document.createElement('dialog');
+    controller.className='controller-settings';
+    controller.setAttribute('aria-labelledby','controller-title');
+    app.append(controller,mix);
+    const controllerButton='<button type="button" class="garden-menu-button secondary" data-controller-settings>Controller Settings</button>';
+    app.addEventListener('click',event=>{
+        const opener=event.target.closest('[data-controller-settings]');
+        if(!opener||controller.open)return;
+        controller.innerHTML=controllerPanel();
+        controller.showModal();
+        controller.scrollTop=0;
+    });
+    controller.addEventListener('close',()=>{
+        if(!controller.open)controller.replaceChildren();
+    });
+    function setControllerSpeed(percent){
+        const speed=preferences.setControllerSensitivity(percent/100);
+        const value=Math.round(speed*100);
+        const slider=controller.querySelector('#pad-speed');
+        slider.value=String(value);
+        slider.setAttribute('aria-valuetext',value+'%');
+        controller.querySelector('output').textContent=value+'%';
+        controller.querySelector('[data-pad-save]').textContent=preferences.isPersistent()?'':'Saved for this session only';
+    }
+    controller.addEventListener('input',event=>{
+        if(event.target.id==='pad-speed')setControllerSpeed(Number(event.target.value));
+    });
+    controller.addEventListener('click',event=>{
+        if(event.target.closest('[data-pad-reset]'))setControllerSpeed(100);
+        if(event.target.closest('[data-pad-close]'))controller.close();
+    });
     gear.onclick = () => {
         if (!state.isPlaying() || app.querySelector('dialog[open]') || app.classList.contains('farm-shop-open')) return;
         mix.innerHTML = '<h2 id="audio-title">Paused · Farm settings</h2>'+(display?.settings()??'')+audio.settings(true)+lighting.settings()+
-            '<div class="garden-setting-row"><div>'+controllerPanel()+'</div></div>'+
-            '<button class="garden-menu-button" type="button">Back to game</button>';
-        mix.querySelector(':scope > button').onclick = closeMix;
+            controllerButton+
+            '<button class="garden-menu-button" type="button" data-resume>Back to game</button>';
+        mix.querySelector('[data-resume]').onclick = closeMix;
         onMix(true);
         mix.showModal();
     };
@@ -156,7 +186,8 @@ export function createGameNavigation({
     mix.onclose = () => { if(!mix.open) closeMix(); };
     window.addEventListener('keydown',event=>{
         if (event.code!=='KeyM'||event.repeat||event.ctrlKey||event.metaKey||event.altKey) return;
-        if (mix.open) closeMix();
+        if (controller.open) controller.close();
+        else if (mix.open) closeMix();
         else if (!gear.hidden) gear.click();
     });
 
@@ -278,11 +309,26 @@ export function createGameNavigation({
     }
 
     function controllerPanel() {
-        return '<strong>Controller</strong><small data-pad-status>Press a controller button to connect. On RG556, try Xbox mode.</small>'+
-            '<small data-pad-guide>Left stick moves. Right stick looks around. Click the left stick while moving to sprint. RT / R2 interacts. Start pauses. Select goes home.</small>'+
-            '<button type="button" class="garden-menu-button secondary" id="layout-pad">Layout · Auto</button>'+
-            '<button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>'+
-            '<button type="button" class="garden-menu-button secondary" id="invert-pad">Invert look</button>';
+        const percent=Math.round(preferences.getControllerSensitivity()*100);
+        return `
+            <h2 id="controller-title">Controller Settings</h2>
+            <small data-pad-status>Press a controller button to connect.</small>
+            <div class="stick-speed">
+                <label for="pad-speed">Right-stick look sensitivity</label>
+                <output for="pad-speed">${percent}%</output>
+                <input type="range" id="pad-speed" min="${LOOK_SETTINGS.minimum*100}"
+                    max="${LOOK_SETTINGS.maximum*100}" step="${LOOK_SETTINGS.step*100}"
+                    value="${percent}" aria-valuetext="${percent}%" autofocus>
+                <small>First-person view only</small>
+                <button type="button" data-pad-reset>Reset to 100%</button>
+            </div>
+            <small data-pad-save role="status"></small>
+            <button type="button" class="garden-menu-button secondary" id="layout-pad">Layout · Auto</button>
+            <button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>
+            <button type="button" class="garden-menu-button secondary" id="invert-pad">Invert look</button>
+            <details><summary>Button guide</summary><p data-pad-guide></p></details>
+            <button type="button" class="garden-menu-button" data-pad-close>Back</button>
+        `;
     }
 
     function renderSettings() {
@@ -293,11 +339,7 @@ export function createGameNavigation({
                 ${display?.settings()??''}
                 ${lighting?.settings()??''}
                 ${audio?.settings()??''}
-                <div class="garden-setting-row">
-                    <div>
-                        ${controllerPanel()}
-                    </div>
-                </div>
+                ${controllerButton}
                 <div class="garden-setting-row">
                     <div>
                         <strong>Camera</strong>
@@ -315,7 +357,7 @@ export function createGameNavigation({
                 <div class="garden-setting-row garden-sensitivity-row">
                     <div class="garden-sensitivity-heading">
                         <div>
-                            <strong>Look Sensitivity</strong>
+                            <strong>Touch and Mouse Sensitivity</strong>
                             <small>How quickly you look around in first person</small>
                         </div>
 
@@ -336,7 +378,7 @@ export function createGameNavigation({
                         value="${Math.round(
                             preferences.getLookSensitivity() * 100
                         )}"
-                        aria-label="First-person look sensitivity"
+                        aria-label="Touch and mouse look sensitivity"
                     >
 
                     <div class="garden-sensitivity-labels">

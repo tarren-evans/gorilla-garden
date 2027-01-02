@@ -12,7 +12,8 @@ export function createCameraSystem({
     viewport,
     button,
     onChange,
-    getLookSensitivity = () => LOOK_SETTINGS.defaultValue
+    getLookSensitivity = () => LOOK_SETTINGS.defaultValue,
+    getControllerSensitivity = () => LOOK_SETTINGS.defaultValue
 }) {
     const firstPerson = new THREE.PerspectiveCamera(
         LOOK_SETTINGS.fieldOfView, 1, 0.08, 150
@@ -331,7 +332,7 @@ export function createCameraSystem({
     return {
         turn(stick,dt){
             if(mode!=='first-person')return;
-            const speed=getLookSensitivity()*dt;
+            const speed=getControllerSensitivity()*dt;
             yaw-=stick.x*2.7*speed;
             pitch=THREE.MathUtils.clamp(pitch-stick.y*1.85*speed,-1.15,1.15);
         },

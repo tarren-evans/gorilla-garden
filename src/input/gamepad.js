@@ -17,7 +17,7 @@ export function samplePad(pad,swap=false,rg=isRG556(pad.id)){
  const dx=Number(down(15))-Number(down(14)),dy=Number(down(13))-Number(down(12));
  const move=dx||dy?stick(dx,dy):left;
  return {move:{x:move.x,y:-move.y||0,sprint:down(10)},right,
-  confirm:down(reverse?1:0),back:down(reverse?0:1),bag:down(rg?3:2),map:down(rg?2:3),trigger:down(7),
+  confirm:down(reverse?1:0),back:down(reverse?0:1),bag:down(rg?3:2),map:down(rg?2:3),zoomIn:down(7),zoomOut:down(6),
   camera:down(4),mix:down(9),home:down(8),center:down(5)};
 }
 function visibleControls(root){
@@ -41,7 +41,7 @@ export function padLabels(id='',swap=false){
  const ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(id);
  const [bottom,right,bag,map,view,trigger,pause,home]=ps?
   ['✕','○','□','△','L1','R2','Options','Share/Create']:['A','B','X','Y','LB','RT','Start','Select/View'];
- return {use:swap?right:bottom,back:swap?bottom:right,bag,map,view,trigger,pause,home,center:ps?'R1':'RB'};
+ return {use:swap?right:bottom,back:swap?bottom:right,bag,map,view,trigger,pause,home,center:ps?'R1':'RB',leftTrigger:ps?'L2':'LT'};
 }
 export function connectPad({touch,navigation,book,farming,camera,overhead,locked,storage}){
  const idle={x:0,y:0};
@@ -79,6 +79,7 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
   badge('.bag-toggle:not(.map-key)',keys?.bag);
   badge('.map-key',keys?.map);
   badge('#camera-recenter',keys?.center);
+  badge('#camera-toggle',keys?.view);
   badge('#game-audio-button',keys?.pause);
   badge('#game-home-button',rg&&keys?'Select':keys?.home);
  }
@@ -105,12 +106,12 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
   const {use,back,bag,map,view,trigger,pause,home}=labels;
   if(active){
    document.body.dataset.interact=use;
-   document.body.style.setProperty('--pad-use',JSON.stringify(use+' / '+trigger));
+   document.body.style.setProperty('--pad-use',JSON.stringify(use));
   }
   guide=document.getElementById('swap-pad');
   if(!guide)return;
   q('[data-pad-status]').textContent=pad?'Connected · '+pad.id.slice(0,56):'Press a controller button to connect. On RG556, try Xbox mode.';
-  q('[data-pad-guide]').textContent=use+' choose · '+use+' or '+trigger+' interact · '+back+' back · '+bag+' bag · '+map+' map · click L3 while moving to sprint · '+view+' view · '+pause+' pause/settings · '+home+' home. Left stick or D-pad moves. Right stick looks, pans or scrolls. Press '+labels.center+' to recenter.';
+  q('[data-pad-guide]').textContent=use+' choose · '+use+' interact · '+back+' back · '+bag+' bag · '+map+' map · click L3 while moving to sprint · '+view+' view · '+pause+' pause/settings · '+home+' home. Left stick or D-pad moves. Right stick looks, pans or scrolls. Press '+labels.center+' to recenter. In overhead view, hold '+trigger+' to zoom in or '+labels.leftTrigger+' to zoom out.';
   q('#layout-pad').textContent='Layout · '+(layout==='auto'?'Auto ('+(rg?'RG556':'Standard')+')':layout==='rg556'?'RG556':'Standard');
   q('#swap-pad').textContent='Swap '+use+' and '+back;
   q('#invert-pad').textContent='Invert look · '+(invert?'On':'Off');
@@ -157,7 +158,11 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
   if(!sample.confirm&&!sample.back)waitForRelease=false;
   const edge=k=>sample[k]&&!previous[k]&&!(waitForRelease&&(k==='confirm'||k==='back'));
   const root=q('dialog[open]')??(!navigation.isPlaying()?q('#garden-menu'):null);
-  if(root!==oldRoot){focus(null);oldRoot=root;}
+  if(root!==oldRoot){
+   const returning=oldRoot?.classList?.contains('controller-settings');
+   focus(null);oldRoot=root;
+   if(active&&returning&&root)focus(root.querySelector('[data-controller-settings]'));
+  }
   if(active&&root&&(!focused||!root.contains(focused)||focused.disabled)){
    const list=visibleControls(root);
    // Keep the same product or tab selected after a redraw.
@@ -172,7 +177,7 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
    const dir=Math.max(Math.abs(x),Math.abs(y))<.45?'':Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'up':'down';
    const scroll=root.querySelector('.market-scroll,.bag-grid,.garden-panel')??root;
    if(Math.abs(sample.right.y)>.1)scroll.scrollTop+=dt*420*sample.right.y;
-   if(edge('back')||edge('home')||edge('bag')&&root.matches('.garden-bag')||edge('map')&&root.matches('.field-book')||edge('mix')&&root.matches('.quick-audio')){
+   if(edge('back')||edge('home')||edge('bag')&&root.matches('.garden-bag')||edge('map')&&root.matches('.field-book')||edge('mix')&&root.matches('.quick-audio,.controller-settings')){
     if(root.matches('dialog')){
      if(root.classList.contains('first-walk'))focus(root.querySelector('button'));
      else if(root.classList.contains('quick-audio'))navigation.closeMix();
@@ -209,7 +214,10 @@ export function connectPad({touch,navigation,book,farming,camera,overhead,locked
    else if(edge('map'))book.open();
    else if(edge('camera'))camera.toggle();
    else if(edge('center'))overhead.recenter();
-   else if(edge('confirm')||edge('trigger'))farming.interact();
+   else if(edge('confirm'))farming.interact();
+   else if(sample.zoomIn!==sample.zoomOut && overhead.isOverhead()){
+    overhead.zoomBy((sample.zoomIn?1:-1)*dt*.95);
+   }
    if(sample.right.x||sample.right.y){
     overhead.panStick(sample.right,dt);
     camera.turn({x:sample.right.x,y:invert?-sample.right.y:sample.right.y},dt);

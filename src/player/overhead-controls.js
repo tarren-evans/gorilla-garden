@@ -331,6 +331,11 @@ export function createOverheadControls({
     return Object.freeze({
         clear,
         update,
+        isOverhead,
+        zoomBy(amount) {
+            if (!isOverhead() || !Number.isFinite(amount)) return;
+            applyZoom(zoom * Math.exp(amount));
+        },
         panStick(stick, dt) {
             if (!isOverhead()) return;
             const rect = viewport.getBoundingClientRect();

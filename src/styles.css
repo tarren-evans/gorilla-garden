@@ -1543,16 +1543,43 @@ body {
     position: relative;
     inset: auto;
     pointer-events: auto;
+}
+.game-header .map-key {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
     margin-left: auto;
+    white-space: nowrap;
+    min-height: 44px;
+    justify-content: center;
+}
+.farm-shop-open .map-key, .bramble-flight .map-key { visibility: hidden; pointer-events: none; }
+@media (max-width: 1000px) {
+    .game-header { gap: 6px; }
+    .game-header .map-key { padding-inline: 6px; }
+    .game-header .level-badge { padding-inline: 8px; font-size: 12px; }
+    .game-header .game-brand { font-size: min(3vw, 24px); }
 }
 .game-header .game-brand { min-width:0; overflow-wrap:anywhere; }
 @media (max-width:480px) {
     .game-header { gap: 6px; }
     .game-header .game-brand { font-size: 14px; }
 }
-.camera-recenter[data-pad-key]::after {
-    content: ' ' attr(data-pad-key);
-    font-weight: 900;
+.camera-toggle[data-pad-key], .camera-recenter[data-pad-key] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.camera-recenter[data-pad-key][hidden], .camera-toggle[data-pad-key][hidden],
+.garden-menu-open .camera-toggle[data-pad-key], .garden-menu-open .camera-recenter[data-pad-key] { display: none; }
+/* Keep the controller labels below Settings clear of the camera column. */
+.camera-toggle { top: calc(max(16px, env(safe-area-inset-top)) + 62px); }
+.camera-recenter { top: calc(max(16px, env(safe-area-inset-top)) + 112px); }
+#game-home-button { top: calc(max(16px, env(safe-area-inset-top)) + 162px); }
+@media (orientation: landscape) and (max-height:550px) {
+    .camera-toggle { top: calc(max(8px, env(safe-area-inset-top)) + 62px); }
+    .camera-recenter { top: calc(max(8px, env(safe-area-inset-top)) + 112px); }
+    #game-home-button { top: calc(max(8px, env(safe-area-inset-top)) + 162px); }
 }
 .game-audio-button svg {display:block;margin:auto;pointer-events:none}
 .quick-audio {
@@ -1605,11 +1632,17 @@ body {
 .daylight span{display:inline-block;color:#fff9d7;background:#243d36db;border-radius:10px;padding:2px 10px;margin-top:4px;font-size:12px;font-weight:800}
 #app .night-tip{top:calc(max(10px,env(safe-area-inset-top)) + 44px);max-width:min(38vw,390px)}
 @media(max-width:850px){
- .daylight{width:24vw;left:55%}
- #app .night-tip{left:55%;max-width:32vw;font-size:11px}
+ .daylight{width:clamp(78px, calc(100vw - 566px), 24vw)}
+ #app .night-tip{max-width:32vw;font-size:11px}
 }
-@media(orientation:portrait){
- .daylight{top:49px;left:50%;width:31vw}
+@media (max-width: 650px) {
+ .game-header .game-brand { display: none; }
+ .game-header .map-key { font-size: 12px; padding-inline: 4px; }
+ .game-header .level-badge { font-size: 11px; padding-inline: 5px; gap: 2px; }
+}
+@media(orientation:portrait), (max-width: 565px){
+ .daylight{top:calc(max(16px,env(safe-area-inset-top)) + 60px);width:31vw}
+ .mission-card{top:calc(max(16px,env(safe-area-inset-top)) + 112px)}
  #app .night-tip{top:36%;left:50%;max-width:76vw}
 }
 
@@ -1629,3 +1662,12 @@ body {
 .display-options{display:flex;gap:10px;flex-wrap:wrap}
 .display-options button{border:2px solid #d4e9a9;border-radius:12px;padding:9px 14px;background:#23492e;color:#fff8cc;font:inherit;font-weight:700}
 .display-options button[aria-pressed="true"]{background:#ffda75;color:#24412c}
+.garden-market .market-balance {
+    display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+    font-size:1.08em; font-variant-numeric:tabular-nums; color:#ffebad;
+}
+.garden-market .market-balance .item-icon {width:1.7em; height:1.7em}
+@media(max-width:400px){
+    .garden-market header {padding-inline:8px;gap:6px}
+    .garden-market .market-balance {gap:3px}
+}

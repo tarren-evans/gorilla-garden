@@ -1,4 +1,5 @@
-import {insideHouse,elevation} from './homestead-layout.js';
+import {brambleRunner} from './bramble-runner.js';
+import {insideHouse} from './homestead-layout.js';
 import {brambleToss} from './bramble-toss.js';
 import {damagedBeds} from './dug-beds.js';
 import {emberWatch} from '../gameplay/ember-watch.js';
@@ -53,12 +54,14 @@ export function nightChase(app,world,notes,weather,lighting,audio){
  const sparks=new T.InstancedMesh(new T.OctahedronGeometry(.084),new T.MeshBasicMaterial({color:0xffcf66}),18);
  sparks.visible=false;sparks.frustumCulled=false;world.actorRoot.add(sparks);
  const pose=new T.Object3D();
- let phase=0,yaw=0,goal=null,path=[];
+ const runner=brambleRunner(nav,actor);
+ const {clear}=runner;
+ let phase=0,yaw=0;
  function change(dt,night){
   if(phase===0){
    actor.position.copy(day.position);yaw=day.rotation.y;
    merchant.setNight(true);bend();next=0;
-   path=[];goal=null;mode="";dawn=burst=0;
+   runner.reset();mode="";dawn=burst=0;
   }else if(phase===1)yaw=actor.rotation.y;
   phase=T.MathUtils.clamp(phase+(night?1:-1)*dt/1.8,0,1);
   const swing=Math.sin(Math.PI*phase);
@@ -81,36 +84,17 @@ export function nightChase(app,world,notes,weather,lighting,audio){
    reset();merchant.setNight(false);actor.scale.setScalar(1);
   }else if(phase===1){callAt=0;}
  }
- function clear(a,b){
-  const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.25);
-  for(let i=1;i<count;i++)if(nav.isBlocked(a.x+(b.x-a.x)*i/count,a.z+(b.z-a.z)*i/count))return false;
-  return true;
- }
- // Reuse the merchant's budgeted route search. Never teleport to the player.
  function follow(dt,d,target=p){
   const hunting=target===p;
   const q=actor.position;
   const direct=d<18&&clear(q,target);
-  if(direct){goal=null;path=[];}
-  else if(!path.length){
-   goal??={x:target.x,z:target.z,range:1.15};
-   const route=merchant.route(q,goal,120,700);
-   if(!route)return;
-   goal=null;path=route;
-  }
   // Lead the runner across open ground, but use gate routes behind obstacles.
   burst=(burst+dt)%(5.9-.32*level);
   const charging=hunting&&direct&&burst>1.05&&burst<2.45;
   lead.copy(p).addScaledVector(velocity,Math.min(.57,Math.max(0,(d-2)*.09)));
-  const cut=hunting&&direct&&!nav.isBlocked(lead.x,lead.z)&&clear(q,lead);
-  const dest=path[0]??(cut?lead:target),dx=dest.x-q.x,dz=dest.z-q.z,len=Math.hypot(dx,dz)||1;
   const pace=!hunting?6:d>14?6.4:charging?5.5+level*.2:4.15+level*.2;
-  const step=Math.min(pace*dt,len,Math.max(0,d-.87));
-  const moved=nav.move(q.x,q.z,dx*step/len,dz*step/len);
-  q.x=moved.x;q.z=moved.z;q.y=.1+elevation(q.x,q.z);actor.rotation.y=Math.atan2(dx,dz);
-  if(path.length&&len-step<.035)path.shift();
-  if(moved.blockedX||moved.blockedZ)path=[];
-  visitor.animate(elapsed,charging?1.35:1);
+  const progress=runner.advance(dt,target,pace,direct,hunting?lead:null);
+  visitor.animate(elapsed,progress>0?(charging?1.35:1):0);
  }
  function update(dt,paused,camera){
   warning='';
@@ -162,7 +146,7 @@ export function nightChase(app,world,notes,weather,lighting,audio){
   actor.visible=d<52;
   const intent=leaving?'dawn':indoors||elapsed<next?'fields':'hunt';
   if(intent!==mode){
-   mode=intent;goal=null;path=[];callAt=0;
+   mode=intent;runner.reset();callAt=0;
   }
   if(mode!=='hunt'){
    if(leaving)dawn+=dt;
@@ -186,7 +170,7 @@ export function nightChase(app,world,notes,weather,lighting,audio){
    if(!tagged)knockBed();
    tagged=true;notice=elapsed+6;audio.grunt?.();
    world.playground.finish();toss.begin();save?.();
-   next=elapsed+6;goal=null;path=[];
+   next=elapsed+6;runner.reset();
   }
  }
  return {update,blocked,toss,replant(t){return watch.replant(t);},

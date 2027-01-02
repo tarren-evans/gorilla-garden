@@ -130,15 +130,44 @@ export function buildHouse(root,{box,bud,roof,windowAt,batch,building,shell,near
   box(-4.17+i*.34,1.105,-6.54+j*.382,.34,.137,.382,(i+j)%2?0x3d958e:0x76c6ad,'paint');
  box(-3.49,1.17,-6.67,1.72,.08,.19,cream,'paint');
  // Range, cupboards, brass knobs, kettle and chopping board.
- box(2.8,.98,-7.22,3.04,1.04,1.1,green);
+ // Separate cabinets leave a real opening behind the hinged oven door.
+ for(const side of [-1,1]){
+  box(2.8+side*1.02,.98,-7.22,1,1.04,1.1,green);
+  box(2.8+side*.49,.98,-7.22,.06,1.04,1.1,0x392e30,'paint');
+ }
+ box(2.8,.55,-7.22,.94,.18,1.1,0x392e30,'paint');
+ box(2.8,1.43,-7.22,.94,.14,1.1,0x392e30,'paint');
+ box(2.8,1,-7.71,.94,.74,.08,0x211c22,'paint');
  box(2.8,1.54,-7.22,3.16,.12,1.2,0xf6d39a);
  for(const x of [1.81,3.79]){
   box(x,1,-6.65,.88,.88,.09,0x418479);
   bud(x,1.29,-6.57,.066,.066,.06,gold,'paint');
  }
- box(2.8,1,-6.64,.92,.9,.1,0x40322b,'paint');
- box(2.8,.95,-6.57,.71,.54,.05,0x241e26,'paint');
- box(2.8,1.31,-6.53,.74,.07,.09,gold);
+ const oven=new T.Group();oven.name='Kitchen oven';root.add(oven);
+ const door=new T.Group();door.name='Oven door';oven.add(door);
+ door.position.set(2.8,.64,-6.595);
+ const enamel=finish(0x413438);
+ for(const s of [-1,1]){
+  panel(door,s*.43,.36,0,.09,.52,.082,enamel);
+  panel(door,0,.36+s*.31,0,.95,.10,.082,enamel);
+  bud(2.8+s*.34,1.43,-6.63,.052,.05,.043,gold,'paint');
+ }
+ const windowMaterial=new T.MeshPhongMaterial({color:0x4f3942,transparent:true,opacity:.38,depthWrite:false,shininess:55});
+ panel(door,0,.36,0,.78,.52,.028,windowMaterial);
+ const handle=panel(door,0,.66,.087,.77,.067,.097,finish(gold));
+ handle.name='Oven handle';
+ const rack=panel(oven,2.8,.926,-7.12,.86,.035,.73,finish(0x93877e));
+ rack.name='Oven rack';
+ const heater=new T.MeshBasicMaterial({color:0x271d24});
+ panel(oven,2.8,1,-7.649,.90,.69,.022,heater);
+ const cold=new T.Color(0x271d24),hot=new T.Color(0xff812b);
+ function setOven(open=0,extension=0,heat=0){
+  door.rotation.x=open*Math.PI*.5;
+  rack.position.z=-7.12+.91*extension;
+  heater.color.copy(cold).lerp(hot,heat);
+  windowMaterial.emissive.copy(hot).multiplyScalar(heat*.26);
+ }
+ oven.visible=false;
  for(const x of [2.51,3.09])bud(x,1.61,-7.12,.27,.035,.29,0x393035,'paint');
  bud(2.5,1.81,-7.12,.25,.24,.23,red,'paint');
  bud(2.5,2.05,-7.12,.085,.068,.085,oak);
@@ -206,6 +235,7 @@ export function buildHouse(root,{box,bud,roof,windowAt,batch,building,shell,near
  let near=false,clock=0;
  function update(dt,p,dogs){
   near=Math.abs(p.x-homeX)<17&&Math.abs(p.z-homeZ+4.8)<17;
+  oven.visible=near;
   fire.visible=near;
   clock+=dt;
   smoke.visible=Math.hypot(p.x-homeX,p.z-homeZ)<78;
@@ -253,5 +283,5 @@ export function buildHouse(root,{box,bud,roof,windowAt,batch,building,shell,near
   for(const mesh of hidden)mesh.visible=!cut;
   return cut;
  }
- return {doors,station,update,dress,cutaway,get near(){return near;},inside:p=>insideHouse(p.x,p.z)};
+ return {doors,station,update,dress,cutaway,setOven,get near(){return near;},inside:p=>insideHouse(p.x,p.z)};
 }

@@ -53,6 +53,7 @@ export function createPreferences(storage) {
     }
 
     let lookSensitivity = LOOK_SETTINGS.defaultValue;
+    let controllerSensitivity = LOOK_SETTINGS.defaultValue;
     let persistent = false;
 
     try {
@@ -64,6 +65,9 @@ export function createPreferences(storage) {
             if (saved?.version === 1) {
                 lookSensitivity = normalizeLookSensitivity(
                     saved.lookSensitivity
+                );
+                controllerSensitivity = normalizeLookSensitivity(
+                    saved.controllerSensitivity ?? lookSensitivity
                 );
             }
         }
@@ -82,7 +86,8 @@ export function createPreferences(storage) {
                 PREFERENCES_KEY,
                 JSON.stringify({
                     version: 1,
-                    lookSensitivity
+                    lookSensitivity,
+                    controllerSensitivity
                 })
             );
 
@@ -104,6 +109,12 @@ export function createPreferences(storage) {
     return Object.freeze({
         getLookSensitivity: () => lookSensitivity,
         setLookSensitivity,
+        getControllerSensitivity: () => controllerSensitivity,
+        setControllerSensitivity(value) {
+            controllerSensitivity = normalizeLookSensitivity(value);
+            persist();
+            return controllerSensitivity;
+        },
         resetLookSensitivity: () =>
             setLookSensitivity(LOOK_SETTINGS.defaultValue),
         isPersistent: () => persistent

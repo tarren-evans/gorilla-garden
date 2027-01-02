@@ -9,7 +9,7 @@ for(const pressed of [[0,10],[1,10]]){
  assert(s.right.x>0&&s.right.y<0);
  assert(Math.hypot(s.move.x,s.move.y)<=1.00001);
 }
-for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[7,'trigger'],[8,'home'],[9,'mix'],[5,'center']]){
+for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[6,'zoomOut'],[7,'zoomIn'],[8,'home'],[9,'mix'],[5,'center']]){
  const buttons=[];buttons[index]={value:1};const sample=samplePad({axes:[],buttons});
  assert(sample[key]&&!sample.move.sprint);
  assert.equal(Object.values(sample).filter(v=>v===true).length,1);
@@ -38,7 +38,8 @@ globalThis.document=Object.assign(new EventTarget(),{
  body:{dataset:{},style:{setProperty(){}}}
 });
 Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
-const input=connectPad({overhead:{recenter:()=>centers++},navigation:{isPlaying:()=>true},locked:()=>false,
+let overhead=true,zoom=0,toggles=0;
+const input=connectPad({camera:{toggle(){overhead=!overhead;toggles++;}},overhead:{isOverhead:()=>overhead,zoomBy:n=>zoom+=n,recenter:()=>centers++},navigation:{isPlaying:()=>true},locked:()=>false,
  touch:{setControllerPresent:p=>{connected=p;}},farming:{interact:()=>hits++}});
 const frame=()=>tick(time+=16);
 frame();assert(connected);
@@ -49,16 +50,26 @@ buttons[11].pressed=false;buttons[5].pressed=true;frame();frame();
 assert.equal(centers,1);buttons[5].pressed=false;pad.axes.fill(0);frame();
 assert.equal(padLabels('DualSense').center,'R1');
 assert.equal(stick(1,0).x,1);assert(stick(.31,0).x>0);
-buttons[7].pressed=true;
-for(let i=0;i<20;i++)frame();
-assert.equal(hits,1);
-buttons[7].pressed=false;frame();buttons[7].pressed=true;frame();
-assert.equal(hits,2);
+const hold=(index,n)=>{buttons[index].pressed=true;for(let i=0;i<n;i++)frame();buttons[index].pressed=false;frame();};
+hold(7,30);assert(zoom>0);assert.equal(hits,0);
+hold(6,30);assert(Math.abs(zoom)<1e-6);
+buttons[6].pressed=buttons[7].pressed=true;frame();buttons[6].pressed=buttons[7].pressed=false;frame();
+assert(Math.abs(zoom)<1e-6);
+hold(4,3);assert(!overhead);hold(7,30);assert(Math.abs(zoom)<1e-6);
+hold(4,3);assert(overhead);assert.equal(toggles,2);
+assert.equal(hits,0);
+hold(0,20);assert.equal(hits,1);hold(0,2);assert.equal(hits,2);
+pad.id='retrogame_joypad';frame();
+hold(1,10);assert.equal(hits,3);
+hold(7,10);assert(zoom>0);assert.equal(hits,3);
+hold(6,10);assert(Math.abs(zoom)<1e-6);
+pad.id='Xbox';frame();
+console.log('PASS RG556 A interaction, RT/LT zoom, RB recenter, LB view, first-person isolation');
 pad.axes[1]=-1;buttons[10].pressed=true;frame();
 buttons[10].pressed=false;frame();assert(input.direction().sprint);
 pad.axes[1]=0;frame();pad.axes[1]=-1;frame();assert(!input.direction().sprint);
 pad.connected=false;frame();assert(!connected);assert.equal(input.direction().y,0);
-console.log('PASS held trigger, click sprint, neutral and disconnect');
+console.log('PASS held interact, click sprint, neutral and disconnect');
 
 for(const id of ['retrogame_joypad','RG556','Android (Vendor: 484b Product: 1101)']){
  for(const [i,action] of ['back','confirm','map','bag'].entries()){
