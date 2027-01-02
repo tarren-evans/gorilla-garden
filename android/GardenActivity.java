@@ -26,6 +26,7 @@ public final class GardenActivity extends Activity implements InputManager.Input
         inputs = getSystemService(InputManager.class);
         game = new WebView(this);
         setContentView(game);
+        immersive();
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -145,6 +146,17 @@ public final class GardenActivity extends Activity implements InputManager.Input
         super.onWindowFocusChanged(focus);
         if(!focus){if(game!=null)clear();return;}
         scanPads();
+        immersive();
+    }
+    private void immersive(){
+        if(android.os.Build.VERSION.SDK_INT >= 30){
+            WindowInsetsController bars=getWindow().getInsetsController();
+            if(bars!=null){
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+                return;
+            }
+        }
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
@@ -162,7 +174,7 @@ public final class GardenActivity extends Activity implements InputManager.Input
     @Override public void onInputDeviceAdded(int id){scanPads();}
     @Override public void onInputDeviceChanged(int id){if(id==device)clear();scanPads();}
     @Override public void onInputDeviceRemoved(int id){if(id==device)clear();scanPads();}
-    @Override public void onResume(){super.onResume();game.onResume();inputs.registerInputDeviceListener(this,null);}
+    @Override public void onResume(){super.onResume();game.onResume();immersive();inputs.registerInputDeviceListener(this,null);}
     @Override public void onPause(){inputs.unregisterInputDeviceListener(this);clear();game.onPause();super.onPause();}
     @Override public void onDestroy(){game.destroy();super.onDestroy();}
 }

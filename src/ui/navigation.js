@@ -95,7 +95,7 @@ export function collectionBadgeMarkup(entries) {
 export function createGameNavigation({
     farmerPicker,
     audio,
-    lighting,onMix = () => {},
+    display,lighting,onMix = () => {},
     app,
     world,
     preferences,
@@ -139,7 +139,7 @@ export function createGameNavigation({
     app.append(gear,mix);
     gear.onclick = () => {
         if (!state.isPlaying() || app.querySelector('dialog[open]') || app.classList.contains('farm-shop-open')) return;
-        mix.innerHTML = '<h2 id="audio-title">Paused · Farm settings</h2>'+audio.settings(true)+lighting.settings()+
+        mix.innerHTML = '<h2 id="audio-title">Paused · Farm settings</h2>'+(display?.settings()??'')+audio.settings(true)+lighting.settings()+
             '<div class="garden-setting-row"><div>'+controllerPanel()+'</div></div>'+
             '<button class="garden-menu-button" type="button">Back to game</button>';
         mix.querySelector(':scope > button').onclick = closeMix;
@@ -288,6 +288,7 @@ export function createGameNavigation({
             'Settings',
             'Make your garden feel just right.',
             `
+                ${display?.settings()??''}
                 ${lighting?.settings()??''}
                 ${audio?.settings()??''}
                 <div class="garden-setting-row">

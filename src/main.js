@@ -1,3 +1,4 @@
+import {createDisplay} from './ui/display.js';
 import {daylightMeter} from './ui/daylight.js';
 import {farmLighting} from './world/soft-light.js';
 import {nightChase} from './world/night-chase.js';
@@ -504,6 +505,7 @@ function initialize() {
     }
 
     const devOptions = { credits: false, seeds: false, water: false, growth: false };
+    const display = createDisplay(app, slots.storage);
     let devFps = null;
     let devSampleTime = 0, devSampleFrames = 0, devSampleSeconds = 0;
     function frame(timestamp) {
@@ -525,6 +527,7 @@ function initialize() {
             : (timestamp - previousFrame) / 1000;
 
         previousFrame = timestamp;
+        display.tick(delta);
 
         if(chase.toss.active){
             chase.update(Math.min(.1,delta),false);
@@ -799,6 +802,7 @@ function initialize() {
 
     book=createBook({app,world,weather,state:farming.state,notes,save:()=>testExpansion||saveAdventure(),stop:suspendMovement});
     navigation = createGameNavigation({
+        display,
         audio,
         lighting,
         onMix(open){
@@ -819,6 +823,7 @@ function initialize() {
         },
 
         onEnterGame() {
+            display.enter();
             audio.play(true);
             if(firstVisit){
                 firstVisit=false;
