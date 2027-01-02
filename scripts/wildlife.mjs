@@ -15,8 +15,12 @@ function rabbitClip(data,convertedOnce=false){
   pos+=8+bytes+(bytes%2);
  }
  const format=fmt>=8?data.readUInt16LE(fmt):0;
- const pcm=format===1||(format===65534&&data.readUInt16LE(fmt+24)===1);
- if(!start||!pcm||data.readUInt16LE(fmt+14)!==16){
+ const encoding=format===65534?data.readUInt16LE(fmt+24):format;
+ const bits=data.readUInt16LE(fmt+14);
+ const pcm=encoding===1&&[16,24,32].includes(bits);
+ const floating=encoding===3&&bits===32;
+ if(!start||(!pcm&&!floating)){
+  console.log('Converting WAV',format,encoding,bits,start);
   if(convertedOnce)throw Error("Invalid converted WAV");
   const converted=spawnSync('ffmpeg',['-loglevel','error','-f','wav','-i','pipe:0','-ac','1','-ar','22050','-c:a','pcm_s16le','-f','wav','pipe:1'],{input:data,maxBuffer:5000000,timeout:12000});
   if(converted.status===0&&converted.stdout.readUInt16LE(20)===1)return rabbitClip(converted.stdout,true);
@@ -26,14 +30,20 @@ function rabbitClip(data,convertedOnce=false){
  }
  const channels=data.readUInt16LE(fmt+2),hz=data.readUInt32LE(fmt+4);
  if(![1,2].includes(channels)||hz<8000||hz>96000)throw Error('Unsupported channels');
- const stride=channels*2;
- const frames=Math.floor((data.length-start)/stride);
+ const stride=channels*bits/8;
+ const frames=Math.floor(Math.min(data.length-start,data.readUInt32LE(start-4))/stride);
+ if(frames<1)throw Error('No audio frames');
+ function sample(frame){
+  const pos=start+frame*stride;
+  if(!floating)return data.readInt16LE(pos+bits/8-2);
+  return Math.round(Math.max(-1,Math.min(1,data.readFloatLE(pos)))*32767);
+ }
  // Pick the strongest two seconds of close-up rabbit sounds.
  const size=Math.min(2*hz,frames);
  let peak=0,first=0;
  for(let pos=0;pos+size<=frames;pos+=Math.floor(hz/4)){
   let power=0;
-  for(let j=0;j<size;j+=8)power+=Math.abs(data.readInt16LE(start+(pos+j)*stride));
+  for(let j=0;j<size;j+=8)power+=Math.abs(sample(pos+j));
   if(power>peak){peak=power;first=pos;}
  }
  const wav=Buffer.alloc(44+size*2);
@@ -41,7 +51,7 @@ function rabbitClip(data,convertedOnce=false){
  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
  wav.writeUInt32LE(hz,24);wav.writeUInt32LE(hz*2,28);wav.writeUInt16LE(2,32);
  wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(size*2,40);
- for(let i=0;i<size;i++)wav.writeInt16LE(data.readInt16LE(start+(first+i)*stride),44+i*2);
+ for(let i=0;i<size;i++)wav.writeInt16LE(sample(first+i),44+i*2);
  return wav;
 }
 const found={};
