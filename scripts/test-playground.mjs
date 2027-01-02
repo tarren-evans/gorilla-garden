@@ -29,7 +29,10 @@ for(const [kind,x,z] of [['jump',55,-62],['swing',64,-68],['rock',55,-68.4],['sa
  }
 }
 p.set(6,0,-19);w.update(0);
-assert.equal(play.nearby(),'fish');assert(play.act());assert(!play.act());
+assert.equal(play.nearby(),'fish');
+assert(scene.getObjectByName('Bridge fishing').visible);
+assert.equal(play.describe().label,'Pick up rod');assert(play.act());w.update(.5);
+assert.equal(play.describe().label,'Cast line');assert(play.act());assert(!play.act());
 const rig=scene.getObjectByName('Bridge fishing');
 const tip=rig.getObjectByName('Rod tip');
 w.update(1);
@@ -48,8 +51,8 @@ const salmon=rig.getObjectByName('Leaping salmon');
 const held=salmon.position.clone();
 w.update(.76);assert(salmon.position.x>held.x&&salmon.position.y>held.y);
 w.update(.87);assert(!salmon.visible);
-w.update(.9);assert(!play.fishingView);assert.equal(play.describe().label,'Cast line');
-assert(play.act());p.z=-15;w.update(.1);p.z=-19;w.update(.1);assert.equal(play.describe().label,'Cast line');
+w.update(.9);assert(!play.fishingView);assert.equal(play.describe().label,'Pick up rod');
+assert(play.act());p.z=-15;w.update(.1);p.z=-19;w.update(.1);assert.equal(play.describe().label,'Pick up rod');
 p.set(60,0,-72);
 const visited=new Set();
 for(let i=0;i<450;i++){

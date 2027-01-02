@@ -1,0 +1,35 @@
+.family-chooser,.field-book header,.field-book article,.north{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.family-chooser{margin:8px auto}.family-chooser button{flex:1;overflow-wrap:anywhere}
+.field-book{width:min(570px,96vw);max-height:94dvh;border:3px solid #f8ce6c;background:#fff4d4;border-radius:20px;color:#214426;padding:0;font:600 15px system-ui;pointer-events:auto}
+.field-book::backdrop{background:#142e28a3}
+.field-book header,.field-book footer{background:#244e39;color:#fff5d0;padding:8px;position:sticky;z-index:3;top:0;flex-wrap:wrap}
+.field-book footer{bottom:0;text-align:center;font-size:13px}
+.field-book section{padding:10px 14px}.field-book p{margin:4px 0 10px}
+.field-book article{padding:8px 0;border-bottom:1px solid #dfcb94;flex-wrap:wrap}
+.field-book button,.family-chooser button{border:0;border-radius:11px;background:#386f45;color:#fff7d8;font:700 14px system-ui;min-height:42px;padding:6px 10px;margin:1px;cursor:pointer}
+.field-book button:disabled,.family-chooser button:disabled{background:#ffdc89;color:#4c3a1e}
+.field-book button:hover:enabled,.family-chooser button:hover:enabled{background:#147a77}
+.field-book small{display:block}.field-book article div{flex:1}
+.atlas{position:relative;height:clamp(300px,61vh,475px);border-radius:16px;background:linear-gradient(#a3ce75,#77a757);overflow:hidden}
+.atlas svg{position:absolute;width:100%;height:100%;pointer-events:none;z-index:1}
+.north{justify-content:center;padding:10px 0;position:relative;z-index:2}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);position:absolute;inset:41% 1% 1%}
+.tiles button{min-width:0;min-height:0;padding:1px;font-size:14px;background:#fff2b7;color:#2f5230;line-height:1.1}
+.tiles button:disabled{color:#49603c;background:#d1df97}.tiles button:hover:enabled{color:white}
+.tiles small{font-size:clamp(9px,2vw,12px)}
+.cutaway{width:100%;display:block;border-radius:12px}.field-book,.family-chooser,.farmer-picker{touch-action:pan-y;overscroll-behavior:contain}
+.gamepad-focus{outline:4px solid #ffba20!important;outline-offset:-4px}
+@media(max-width:520px){.field-book header{gap:2px}.field-book button{font-size:12px;padding:4px}.field-book section{padding:6px}.tiles button{padding:1px}.family-chooser button{font-size:12px}}
+
+@media(max-height:460px){
+ .family-chooser button{min-height:32px;padding:3px;font-size:12px}
+ .farmer-picker .farmer-cards canvas{width:23dvh}
+ .field-book header,.field-book footer{padding:3px}
+ .field-book section{padding:4px 8px}
+ .field-book button{min-height:34px}
+ .field-book p{font-size:12px;margin:2px}
+ .atlas{height:calc(94dvh - 102px);min-height:222px}
+ .north{padding:2px}
+ .tiles button{line-height:1;padding:1px;font-size:12px}
+ .tiles small{font-size:10px}
+}

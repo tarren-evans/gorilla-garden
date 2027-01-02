@@ -4,6 +4,7 @@ import { CROP_STAGES, getCropVisualState } from '../gameplay/crop-visual-state.j
 
 // Shared unit geometry and palette; stage changes allocate no meshes.
 const geometry = new THREE.BoxGeometry(1, 1, 1);
+const round=new THREE.SphereGeometry(.5,10,7),vine=new THREE.CylinderGeometry(.42,.52,1,7);
 const leafColors = new Set([0x9ed45a,0x579d38,0x73b947,0x8dc94c,0x367c38,0x559c3b,0x438536]);
 function material(color) {
     return getGardenMaterial(color, color === 0x50321e ? 'wetSoil' : leafColors.has(color) ? 'leaf' : color===0xd94332 ? 'fruit' : null);
@@ -28,10 +29,12 @@ export function createVegetableVisual(plot) {
         return group;
     });
     function box(stage, w, h, d, color, x, y, z, rotation = 0) {
-        const mesh = new THREE.Mesh(geometry, material(color));
+        const mesh = new THREE.Mesh(color===0x367c38?vine:round, material(color));
         mesh.scale.set(w, h, d);
         mesh.position.set(x, y, z);
         mesh.rotation.y = rotation;
+        if(plot.cropType==='lettuce'&&d>w)mesh.rotation.x=-.43;
+        if(color===0x559c3b)mesh.rotation.z=rotation;
         layers[stage].add(mesh);
     }
     box(1, .13, .06, .13, 0xc6a46b, 0, .03, 0);

@@ -1,3 +1,4 @@
+import * as T from 'three';
 import {family,makeDog} from './dog-model.js';
 import {homeX,homeZ,elevation,lane,bridgeX} from './homestead-layout.js';
 import {getFarmTile} from './registry.js';
@@ -10,6 +11,12 @@ function place(d,p){
 }
 export function createDogs(parent,player,nav,loaded=()=>true){
  const route=createRoute(nav);
+ const shape=new T.Shape();
+ shape.moveTo(0,-.16);shape.bezierCurveTo(-.42,.12,-.08,.25,0,.1);shape.bezierCurveTo(.08,.25,.42,.12,0,-.16);
+ const heart=new T.Mesh(new T.ShapeGeometry(shape,8),new T.MeshBasicMaterial({color:0xf54f63,side:T.DoubleSide}));
+ parent.add(heart);heart.visible=false;
+ let love=0,friend;
+ function showLove(name){friend=dogs.find(d=>d.spec.name===name);love=2;}
  const locations={
   Rue:[1,bridgeX-1,-10.25,'the garden bridge'],
   Ziggy:[3,-9,0,'the berry farm'],
@@ -124,6 +131,12 @@ export function createDogs(parent,player,nav,loaded=()=>true){
  function update(delta,playerPos=player.position){
   const dt=Math.min(.1,Math.max(0,delta||0));
   if(!dt)return;
+  heart.visible=!!friend&&love>0;
+  if(heart.visible){
+   love-=dt;heart.position.copy(friend.dog.position);heart.position.y+=1.1+friend.spec.size-.33*love;
+   heart.rotation.y=Math.atan2(playerPos.x-heart.position.x,playerPos.z-heart.position.z);
+   heart.scale.setScalar(Math.max(0,Math.min(1,love*3))*(1+.13*Math.sin(love*11)));
+  }
 
   for(const d of dogs){
    const p=d.dog.position,gap=distance(playerPos,p);
@@ -196,5 +209,5 @@ export function createDogs(parent,player,nav,loaded=()=>true){
    }
   }
  }
- return {update,nearest,toggle,restore,search,waiting,discover,hint,get friends(){return found?[...found]:undefined;},get walking(){return companion?.spec.name;}};
+ return {showLove,locations:()=>dogs.filter(d=>d.mode!=='waiting'||loaded(d.site.id)).map(d=>({name:d.spec.name,...point(d.dog.position)})),update,nearest,toggle,restore,search,waiting,discover,hint,get friends(){return found?[...found]:undefined;},get walking(){return companion?.spec.name;}};
 }

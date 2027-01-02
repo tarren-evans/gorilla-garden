@@ -675,22 +675,22 @@ export function createFarmingState(
         return true;
     }
 
-    function update(delta) {
+    function update(delta,bonus={plants:1,animals:1}) {
         if (!Number.isFinite(delta) || delta <= 0) return;
-        berryGameplay.advance(delta);
-        orchardGameplay.advance(delta);
-        pumpkinGameplay.advance(delta);
-        tropicalGameplay.advance(delta);
+        berryGameplay.advance(delta*bonus.plants);
+        orchardGameplay.advance(delta*bonus.plants);
+        pumpkinGameplay.advance(delta*bonus.plants);
+        tropicalGameplay.advance(delta*bonus.plants);
         finale.advance(delta);
-        chickenGameplay.advance(delta);
-        duckGameplay.advance(delta);
-        rabbitGameplay.advance(delta);
-        sheepGameplay.advance(delta);
-        pigGameplay.advance(delta);
-        dairyGameplay.advance(delta);
-        horseGameplay.advance(delta);
-        for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta);
-        for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta);
+        chickenGameplay.advance(delta*bonus.animals);
+        duckGameplay.advance(delta*bonus.animals);
+        rabbitGameplay.advance(delta*bonus.animals);
+        sheepGameplay.advance(delta*bonus.animals);
+        pigGameplay.advance(delta*bonus.animals);
+        dairyGameplay.advance(delta*bonus.animals);
+        horseGameplay.advance(delta*bonus.animals);
+        for (const bed of vegetableBeds.values()) advanceCrop(bed, getCropDefinition(bed.crop).growthSeconds, delta*bonus.plants);
+        for (const plot of plots.values()) advanceCrop(plot, getCropGrowthSeconds(plot.rarity), delta*bonus.plants);
     }
 
     function harvest(id) {
@@ -726,6 +726,7 @@ export function createFarmingState(
         sellCarrots,
         sellGoldenCarrots,
         sellAllCarrots,
+        addSplash(){water=Math.min(FARMING_SETTINGS.waterCapacity,water+1);},
         refillWater,
         plant,
         waterPlot,
@@ -776,6 +777,8 @@ export function findInteraction(targets, x, z) {
 
 export function createFarmingSystem({
     getView=()=>null,
+    getBook=()=>null,
+    cue=()=>{},
     app,
     world,
     isPlaying,
@@ -1102,6 +1105,9 @@ export function createFarmingSystem({
     }
 
     function notify(message) {
+        if(/water|growing|refill/i.test(message))cue('water');
+        else if(/plant|seed/i.test(message))cue('crop');
+        else if(/along|joined you/i.test(message))cue('pet');
         setText(feedback, message);
         messageRemaining = 3;
     }
@@ -1109,6 +1115,8 @@ export function createFarmingSystem({
     const nextFact=createJefeFacts();
     const merchant={type:'jefe'};
     function currentTarget() {
+        const special=getBook()?.nearby();
+        if(special)return special;
         if(world.playground?.nearby())return world.playground.target;
         if(world.isAtHome?.()||world.dogs?.waiting?.(world.dogs.nearest()))return null;
         // Birds roam: use their current positions, not their initial site coordinates.
@@ -1164,6 +1172,7 @@ export function createFarmingSystem({
         return count?'Seeds in bag: '+count:'Get seeds from Jefe or the General Store.';
     }
     function describe(target) {
+        if(target?.type==="book")return target;
         if(target?.type==="play")return world.playground.describe();
         if(target===merchant)return {label:'Talk to Jefe',hint:'Farm facts and cheaper supplies!',enabled:true};
         if(marketKind(target)==='crate')return {label:'Selling crate',hint:'Sell your goods or open the next farm.',enabled:true};
@@ -1694,6 +1703,7 @@ export function createFarmingSystem({
         ) return false;
 
         const target = currentTarget();
+        if(target?.type==="book")return getBook().open(target.page);
         if(target?.type==="play")return world.playground.act();
         const mode=marketKind(target);
         if(mode)return shopUI.open(mode,world.getCurrentFarm()?.id);
@@ -2116,7 +2126,7 @@ export function createFarmingSystem({
                 notify('We did it! Keep our Golden Carrot.');
             }
         }
-        state.update(elapsed);
+        state.update(elapsed,getBook()?.bonus());
         effects.update(elapsed);
 
         for (const visual of visuals.values()) {

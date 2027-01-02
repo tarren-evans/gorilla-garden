@@ -329,6 +329,12 @@ export function createCameraSystem({
     button.addEventListener('click', toggle);
 
     return {
+        turn(stick,dt){
+            if(mode!=='first-person')return;
+            const speed=getLookSensitivity()*dt;
+            yaw-=stick.x*2.7*speed;
+            pitch=THREE.MathUtils.clamp(pitch-stick.y*1.85*speed,-1.15,1.15);
+        },
         setFollowPlayer,
         isFollowingPlayer,
         recenterOnPlayer,

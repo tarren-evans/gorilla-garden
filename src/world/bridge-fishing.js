@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as T from 'three';
 import {bridgeX} from './homestead-layout.js';
 import {nearRiverY} from './countryside-water-layout.js';
@@ -38,6 +39,8 @@ export function createFishing(parent){
  for(const [z,r,len,c] of [[0,.116,.14,teal],[-.07,.128,.027,brass],[.07,.128,.027,brass],[-.09,.092,.025,steel]]){
   cylinder(handle,c,.225,-.196,z,r,len).rotation.x=Math.PI/2;
  }
+ const hand=mesh(handle,new RoundedBoxGeometry(.21,.19,.19,2,.052),0xf4bd91,-.15,-.018,.015);
+ mesh(hand,new RoundedBoxGeometry(.13,.09,.095,1,.034),0xf4bd91,.03,.062,-.069);
  const crank=new T.Group();handle.add(crank);crank.position.set(.225,-.196,-.116);
  mesh(crank,new T.BoxGeometry(.125,.024,.021),brass,.05);
  cylinder(crank,grip,.11,0,-.034,.028,.08).rotation.x=Math.PI/2;
@@ -84,22 +87,30 @@ export function createFishing(parent){
  const camera=new T.PerspectiveCamera(60,1,.045,115);
  function view(aspect){
   camera.position.copy(root.position).add(point.set(-1.35,2.23,-.86));
-  camera.lookAt(point.copy(root.position).add(axis.set(1.94,1.46,-.55)));
+  camera.lookAt(point.copy(root.position).add(axis.set(1.94,1.58,-.55)));
   camera.aspect=aspect;
   camera.fov=Math.max(59,Math.min(99,2*Math.atan(.63/aspect)*180/Math.PI));
   camera.updateProjectionMatrix();
   return camera;
  }
- function update(phase,time){
-  root.visible=!!phase;
-  if(!phase)return;
+ let parked=false;
+ function update(phase,time,near=true){
+  root.visible=near||!!phase;
+  if(!root.visible||(!phase&&parked))return;
+  parked=!phase;
+  const ready=phase==='ready',returning=phase==='release'?smooth(time,2.92,releaseDuration):0;
+  const held=parked?0:ready?smooth(time,.12,.67):1-returning;
+  hand.visible=held>.01;
+  hand.scale.setScalar(smooth(held,0,.53));
+  pivot.set(-.19*held,1.34+.09*held,-.055*held);
+  handle.position.copy(pivot);
   const bite=phase==='bite',caught=phase==='release';
   const t=caught?time:0,lift=smooth(t,0,1.08),toss=smooth(t,1.63,2.76);
   const pull=bite?smooth(time,0,.26):caught?1-smooth(t,1.04,1.65):0;
   const tension=pull*(.87+.13*Math.sin(time*9));
-  const cast=phase==='waiting'?1-smooth(time,0,.62):0;
-  const pitch=.44+cast*.29+.32*lift-.42*smooth(t,1.49,2.15)+.14*smooth(t,2.15,2.9);
-  const yaw=.26+.11*lift-.33*smooth(t,1.35,2.04)+.22*smooth(t,2.6,3.4);
+  const cast=ready?1:phase==='waiting'?1-smooth(time,0,.62):0;
+  const pitch=T.MathUtils.lerp(1.03,.44+cast*.195+.32*lift-.42*smooth(t,1.49,2.15)+.14*smooth(t,2.15,2.9),held);
+  const yaw=T.MathUtils.lerp(-.46,.26+.11*lift-.33*smooth(t,1.35,2.04)+.22*smooth(t,2.6,3.4),held);
   const bend=.14+.75*tension+.22*Math.sin(toss*Math.PI);
   crank.rotation.z=-lift*27;
   handle.rotation.set(0,yaw,pitch,'YXZ');
@@ -131,6 +142,10 @@ export function createFishing(parent){
    net.rotation.set(0,-.41,-.36*(1-scoop)+.19*flick-.76*lower,'YXZ');
   }
   bob.position.set(3.32-1.6*cast,.082+cast*1.32+Math.sin(time*5)*.023-.09*tension,-.97+.11*tension*Math.sin(time*7));
+  if(parked||ready||cast>0){
+   point.copy(tip);point.y-=.66;
+   bob.position.lerp(point,parked||ready?1:cast);
+  }
   hook.copy(bob.position);hook.y+=.205;
   salmon.visible=caught&&t<2.78;
   if(caught){
@@ -147,7 +162,7 @@ export function createFishing(parent){
     salmon.rotation.z=T.MathUtils.lerp(-.14,-Math.atan2(2.84-9*u,2.14),smooth(u,0,.21));
    }
    tail.rotation.y=.62*Math.sin(time*22);
-   hook.copy(lip).applyQuaternion(salmon.quaternion).add(salmon.position);
+   hook.copy(lip).multiply(salmon.scale).applyQuaternion(salmon.quaternion).add(salmon.position);
    if(t>1.45){
     point.copy(tip);point.y-=.46;
     hook.lerp(point,smooth(t,1.45,1.81));
@@ -164,7 +179,7 @@ export function createFishing(parent){
    connect(point);
   }
   const splash=t-2.69;
-  ripple.visible=caught?splash>=0:cast<.04;
+  ripple.visible=!parked&&!ready&&(caught?splash>=0:cast<.04);
   ripple.position.set(caught?3.62:bob.position.x,.038,caught?-1.64:bob.position.z);
   ripple.scale.setScalar(caught?.5+3*Math.max(0,splash):1+.24*Math.sin(time*6)+.5*tension);
   drops.forEach((d,i)=>{
@@ -175,5 +190,14 @@ export function createFishing(parent){
    d.scale.set(.041,.092,.041).multiplyScalar(1-u*.65);
   });
  }
- return {update,view};
+ function dress({id,length}){
+  const [side,back,fin]=[[0xef7255,0x466569,0x823e3c],[0xffa5ae,0x448673,0x595c5c],[0x459fd1,0x234570,0xffc452],[0xffbc29,0xe68316,0xf45522]][id];
+  salmon.children[0].material.color.setHex(side);
+  salmon.children[1].material.color.setHex(back);
+  salmon.children[3].material.color.setHex(back);
+  tail.children[0].material.color.setHex(fin);
+  salmon.scale.setScalar(.7+.0045*length);
+  salmon.scale.y*=id===2?1.48:1;
+ }
+ return {update,view,dress};
 }

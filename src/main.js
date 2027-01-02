@@ -1,3 +1,11 @@
+import {soundscape} from './gameplay/soundscape.js';
+import {connectPad} from './input/gamepad.js';
+import {fishingCamera} from './player/fishing-camera.js';
+import {createWeather} from './world/seasons.js';
+import './field-book.css';
+import {createBook} from './ui/field-book.js';
+import {fieldNotes} from './gameplay/field-notes.js';
+import {familySlots} from './data/family.js';
 import {packStarter} from './gameplay/market.js';
 import {createWelcome} from './world/welcome.js';
 import {createFarmerPicker} from './ui/farmer-picker.js';
@@ -42,6 +50,7 @@ if (!app) {
 function initialize() {
     const developerMode = resolveDeveloperMode(location, import.meta.env.DEV);
     const developerStorage = developerMode ? createMemoryStorage() : undefined;
+    const slots=familySlots(developerStorage);
     const preferences = createPreferences(developerStorage);
 
     const renderer = new THREE.WebGLRenderer({
@@ -103,10 +112,12 @@ function initialize() {
         collisions
     } = world.firstFarm;
 
+    const blendFishing=fishingCamera();
+
     const plotIds = garden.plots.map(plot => plot.id);
 
     const adventureStore = createAdventureStore({
-        storage: developerStorage,
+        storage: slots.storage,
         testExpansion,
 
         validate(data) {
@@ -176,6 +187,7 @@ function initialize() {
         presentationCamera.updateProjectionMatrix();
     }
 
+    let reach=0;
     const playerAnimation = createPlayerAnimation(props.player, props.avatar);
 
     const keyboard = createKeyboardInput();
@@ -234,7 +246,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.11 // HILLTOP ADVENTURES
+            v0.0.12 // FAMILY GARDENS
         </div>
 
         <button
@@ -350,13 +362,17 @@ function initialize() {
         }
     }, { passive: false });
 
-    const harvestBanners = createHarvestBanners(app);
-    let discoveryTracker;
+    const notes=fieldNotes(savedAdventure?.notes);
+    const weather=createWeather(scene,sky,sunlight,ambient,props.player,notes);
+    const audio=soundscape(slots.storage,world,weather);
+    const harvestBanners = createHarvestBanners(app,()=>audio.enabled);
+    let discoveryTracker,book;
     const farming = createFarmingSystem({
+        getBook:()=>book,cue:audio.cue,
         getView:()=>cameraSystem.getCamera(),
         app,
         world,
-        isPlaying: () => navigation?.isPlaying() === true && !welcome.active,
+        isPlaying: () => navigation?.isPlaying() === true && !welcome.active && !book?.active,
 
         testVegetables: testExpansion,
         developer: developerMode,
@@ -366,7 +382,7 @@ function initialize() {
             ? getOfflineSeconds(savedAdventure.savedAt)
             : 0,
 
-        onHarvest(event) { harvestBanners.push(event); },
+        onHarvest(event) { if(!event.discovery)audio.cue('harvest');reach=.48;harvestBanners.push(event); },
         onDiscovery(discovery) {
             discoveryTracker?.record(discovery);
         },
@@ -419,6 +435,7 @@ function initialize() {
         }
 
         const success = adventureStore.save({
+            notes,
             farming: snapshot??farmSnapshot(ownership),
             collections: discoveryTracker.exportSave(),
 
@@ -504,13 +521,13 @@ function initialize() {
         previousFrame = timestamp;
 
         if(welcome.active)welcome.update(delta);
-        else if (farming.isShopOpen()||farming.harvest?.active||world.playground.riding) {
+        else if (book.active||farming.isShopOpen()||farming.harvest?.active||world.playground.riding) {
             playerController.stop();
         } else {
             playerController.update(
                 delta,
                 combineMovementInputs(
-                    keyboard.getDirection(),
+                    combineMovementInputs(keyboard.getDirection(),pad.direction()),
                     touch.getDirection()
                 ),
                 cameraSystem.getCamera()
@@ -520,7 +537,14 @@ function initialize() {
         world.update(delta);
         sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
         sky.update(delta);
+        if(!welcome.active&&!book.active)weather.update(delta);
         playerAnimation.update(delta);
+        if(reach>0&&!welcome.active&&!farming.harvest?.active){
+            reach=Math.max(0,reach-delta);
+            const motion=Math.sin(Math.PI*reach/.48);
+            props.avatar.getObjectByName('Right Shoulder').rotation.x-=motion*1.22;
+            props.avatar.getObjectByName('Walk Rig').rotation.x+=motion*.19;
+        }
         cameraSystem.update(delta);
         overheadControls.update();
         if (developerMode) {
@@ -533,7 +557,9 @@ function initialize() {
                 }
             }
         }
+        if(!welcome.active)book.update(Math.min(.1,delta));
         farming.update(delta);
+        if(!welcome.active)audio.update(Math.min(delta,.1));
 
         if (
             performance.now() - lastSaveTime >=
@@ -618,9 +644,10 @@ function initialize() {
                 return;
             }
             if(world.playground.fishingView){
-                const view=world.playground.fishingView(viewportWidth/viewportHeight);
+                const mix=world.playground.fishingBlend;
+                const view=blendFishing(cameraSystem.getCamera(),world.playground.fishingView(viewportWidth/viewportHeight),mix);
                 const visible=props.avatar.visible;
-                props.avatar.visible=false;
+                props.avatar.visible=visible&&mix<.78;
                 sky.setCloudVisibility(true);
                 sky.follow(view);
                 try {renderer.render(scene,view);}
@@ -660,7 +687,7 @@ function initialize() {
 
         const pixelRatio = Math.min(
             window.devicePixelRatio || 1,
-            1.5
+            Math.sqrt(2300000/(width*height)),1.5
         );
 
         const dimensionsChanged =
@@ -736,8 +763,10 @@ function initialize() {
 
     window.addEventListener('pageshow', resize);
 
+    book=createBook({app,world,weather,state:farming.state,notes,save:()=>testExpansion||saveAdventure(),stop:suspendMovement});
     navigation = createGameNavigation({
-        farmerPicker: createFarmerPicker({app, world, renderer, storage: developerStorage, redraw: render}),
+        audio,
+        farmerPicker: createFarmerPicker({app, world, renderer, storage: slots.storage, slots: developerMode||testExpansion?null:slots, temporaryMode: developerMode, redraw: render}),
         app,
         world,
         preferences,
@@ -751,6 +780,7 @@ function initialize() {
         },
 
         onEnterGame() {
+            audio.play(true);
             if(firstVisit){
                 firstVisit=false;
                 welcome.start();
@@ -766,7 +796,9 @@ function initialize() {
         },
 
         onLeaveGame() {
+            audio.play(false);
             harvestBanners.clear();
+            book.close();
             farming.closeShop();
             pauseFrames();
             saveAdventure();
@@ -792,6 +824,8 @@ function initialize() {
         }
     });
 
+    const pad=connectPad({navigation,book,farming,camera:cameraSystem,overhead:overheadControls,
+        storage:slots.storage,locked:()=>welcome.active||farming.harvest?.active});
     if (developerMode) {
         const badge = document.createElement('div');
         badge.textContent = 'DEV SANDBOX - no persistent progress';

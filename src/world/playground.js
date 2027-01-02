@@ -87,6 +87,9 @@ export function createPlayground(home,parent,player){
  for(const [x,z,w,d] of [[-5,-13,5,5],[5,-13,6,5],[-5,-21,6,2],[4,-21,8,3]])
   contactShade(yard,w,d,.01).position.set(x,.012,z);
  const fish=createFishing(parent);
+ let blend=0;
+ let caught='Salmon',record=null;
+ function onCatch(fn){record=fn;}
  const p=player.position;
  let ride=null,origin=null,time=0,phase=null,elapsed=0,side=1;
  const target={type:'play'};
@@ -108,11 +111,11 @@ export function createPlayground(home,parent,player){
    rock:['Seesaw','Go up and down!'],
    swing:['Swing','Ride the swing!'],
    sand:castle.visible?['Start over','Clear your sandcastle.']:['Build','Make a sandcastle!'],
-   fish:phase==='bite'?['Reel in!','A salmon! Tap to catch and let it go.']:
-    phase==='waiting'?['Fishing…','Wait for a bite!']:phase==='release'?elapsed<1.08?['Reeling in','Here it comes!']:elapsed<1.63?['Caught it!','What a beautiful salmon!']:elapsed<2.69?['Let it go!','Back to the river!']:['Splash!','Swim free, little salmon!']:
-    ['Cast line','Catch a salmon and let it go!']
+   fish:phase==='bite'?['Reel in!','A fish! Tap to catch and let it go.']:
+    phase==='waiting'?['Fishing…','Wait for a bite!']:phase==='release'?elapsed<1.08?['Reeling in','Here it comes!']:elapsed<1.63?['Caught it!',caught]:elapsed<2.69?['Let it go!',caught]:['Splash!','Swim free, little fish!']:
+    phase==='ready'?['Cast line','Ready to fish! Walk away to put the rod back.']:['Pick up rod','Take the fishing rod from the rail.']
   }[kind];
-  return {label,hint,enabled:kind!=='fish'||!phase||phase==='bite'};
+  return {label,hint,enabled:kind!=='fish'||!phase||phase==='ready'||phase==='bite'};
  }
  function finish(){
   if(origin)p.copy(origin);
@@ -124,7 +127,13 @@ export function createPlayground(home,parent,player){
   const kind=nearby();
   if(!kind||!describe().enabled)return false;
   if(ride)finish();
-  else if(kind==='fish'){phase=phase?'release':'waiting';elapsed=0;}
+  else if(kind==='fish'){
+   if(phase==='bite'&&record){
+    const result=record();
+    fish.dress(result);
+    caught=result.name+' • '+result.length+' cm'+(result.record?' • Best!':'');
+   }
+   phase=!phase?'ready':phase==='ready'?'waiting':'release';elapsed=0;}
   else if(kind==='sand')castle.visible=!castle.visible;
   else{
    origin=p.clone();ride=kind;time=0;
@@ -140,7 +149,9 @@ export function createPlayground(home,parent,player){
    if(phase==='waiting'&&elapsed>=2){phase='bite';elapsed=0;}
    if(phase==='release'&&elapsed>=releaseDuration)phase=null;
   }
-  fish.update(phase,elapsed);
+  const zoomIn=phase&&(phase!=='release'||elapsed<releaseDuration-.82);
+  blend=T.MathUtils.clamp(blend+(zoomIn?1:-1)*dt/.78,0,1);
+  fish.update(phase,elapsed,Math.abs(p.x-6)<32&&Math.abs(p.z+19)<32);
   if(!ride){
    if(nearby()==='jump')p.y+=.225;
    return;
@@ -163,5 +174,5 @@ export function createPlayground(home,parent,player){
   if(t===1)finish();
  }
  update(0);
- return {get fishingView(){return phase?fish.view:null;},target,nearby,describe,act,update,finish,get riding(){return !!ride;},get origin(){return origin;}};
+ return {onCatch,get soundPhase(){return phase==='release'&&elapsed>=2.69?'splash':phase;},get fishingView(){return blend>0?fish.view:null;},get fishingBlend(){return blend;},target,nearby,describe,act,update,finish,get riding(){return !!ride;},get origin(){return origin;}};
 }

@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 
@@ -23,7 +24,7 @@ export function createFarmShop(garden) {
         if (!geometries.has(key)) {
             geometries.set(
                 key,
-                new THREE.BoxGeometry(w, h, d)
+                new RoundedBoxGeometry(w,h,d,1,Math.min(.035,h*.16,d*.16))
             );
         }
 
@@ -113,11 +114,13 @@ export function createFarmShop(garden) {
     for (let i = 0; i < 3; i++) {
         const x = -1.25 + i * 0.42;
 
-        box(0.25, 0.32, 0.25, 0xf49b32,
-            x, 1.68, 1.05, carrots);
-
-        box(0.10, 0.22, 0.10, 0x479b42,
-            x, 1.95, 1.05, carrots);
+        const carrot=new THREE.Mesh(new THREE.CylinderGeometry(.152,.035,.38,10),getGardenMaterial(0xf48426,'fruit'));
+        carrots.add(carrot);carrot.position.set(x,1.71,1.05);
+        for(const s of [-1,0,1]){
+            const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),material(0x479b42));
+            leaf.position.set(x+.068*s,1.98,1.05);leaf.scale.set(.053,.14,.046);
+            leaf.rotation.z=-s*.61;carrots.add(leaf);
+        }
     }
 
     // Seed crate on the counter.

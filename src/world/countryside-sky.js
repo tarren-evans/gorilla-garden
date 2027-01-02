@@ -49,5 +49,13 @@ export function createCountrysideSky(scene) {
   clouds.visible=visible;
   if(visible) refreshClouds();
  }
- return {update,setCloudVisibility,follow(camera){dome.position.copy(camera.position);}};
+ const pale=new THREE.Color(0xa8c3cd),peach=new THREE.Color(0xffaf83),night=new THREE.Color(0x475985);
+ const dark=new THREE.Color(0x14254a);
+ function tint(n,w,d){
+  horizon.setHex(0xd8eef8).lerp(pale,w).lerp(peach,d).lerp(night,n);
+  zenith.setHex(0x78bde9).lerp(pale,w).lerp(dark,n);
+  scene.background.copy(horizon);scene.fog.color.copy(horizon);
+  clouds.material.color.setHex(0xfffdf6).lerp(pale,w).lerp(night,n);
+ }
+ return {tint,update,setCloudVisibility,follow(camera){dome.position.copy(camera.position);}};
 }

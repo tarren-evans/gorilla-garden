@@ -6,7 +6,7 @@ export function harvestBannerData(event) {
     return { id: event.id, name: item.label, rare: event.id === 'goldenCarrot', discovery: event.discovery === true, completed: event.completed === true };
 }
 
-export function createHarvestBanners(app) {
+export function createHarvestBanners(app,soundsEnabled=()=>true) {
     const node = document.createElement('div');
     node.className = 'harvest-banner';
     node.setAttribute('role', 'status');
@@ -47,7 +47,7 @@ export function createHarvestBanners(app) {
         push(event) {
             const item = harvestBannerData(event);
             if (!item) return;
-            if (item.discovery) sound(item.rare);
+            if (item.discovery && soundsEnabled()) sound(item.rare);
             const last = queue.at(-1);
             if (!item.discovery && last && !last.discovery && last.id === item.id) { last.quantity += Number.isSafeInteger(event.quantity) && event.quantity>0 ? event.quantity : 1; last.completed ||= item.completed; }
             else queue.push({ ...item, quantity: Number.isSafeInteger(event.quantity) && event.quantity>0 ? event.quantity : 1 });

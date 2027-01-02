@@ -29,7 +29,7 @@ function portrait(renderer, avatar, style, canvas) {
         size, size, 0, 0, canvas.width, canvas.height);
 }
 
-export function createFarmerPicker({app, world, renderer, storage, redraw}) {
+export function createFarmerPicker({app, world, renderer, storage, slots, temporaryMode=false, redraw}) {
     const profile = farmerProfile(storage);
     const ids = Object.keys(farmers);
     const dialog = document.createElement('dialog');
@@ -37,7 +37,7 @@ export function createFarmerPicker({app, world, renderer, storage, redraw}) {
     dialog.setAttribute('aria-labelledby', 'pick-title');
     dialog.innerHTML = `<form>
         <h2 id="pick-title">My Farmer</h2>
-        <p>Pick a farmer and give them a name. You keep all your farms!</p>
+        <p>Switch gardens above the portraits. Choose a look and name for this garden.</p>
         <div class="farmer-cards">${ids.map(id => `
             <div>
                 <label>
@@ -56,14 +56,31 @@ export function createFarmerPicker({app, world, renderer, storage, redraw}) {
     </form>`;
     app.append(dialog);
     const form = dialog.querySelector('form');
-    let changed, ready = false, temporary = !!storage;
+    let changed, ready = false, temporary = temporaryMode;
     applyFarmerStyle(world.player, profile.current.style);
     dialog.querySelector('button').onclick = () => dialog.close();
+    const chooser=document.createElement('div');
+    chooser.className='family-chooser';
+    if(slots)form.querySelector('p').after(chooser);
+    function listFamily(){
+        if(!slots)return;
+        chooser.replaceChildren();
+        for(const card of slots.cards()){
+            const b=document.createElement('button');
+            b.type='button';b.disabled=card.id===slots.active;
+            b.textContent=card.id+'. '+card.name+' • '+(b.disabled?'Playing now':card.status);
+            b.onclick=()=>{
+                if(slots.select(card.id))location.reload();
+                else b.textContent='Storage unavailable';
+            };
+            chooser.append(b);
+        }
+    }
     form.onsubmit = event => {
         event.preventDefault();
         const fields = new FormData(form);
         const names = Object.fromEntries(ids.map(id => [id, fields.get(id)]));
-        temporary = !profile.save({style: fields.get('style'), names}) || !!storage;
+        temporary = !profile.save({style: fields.get('style'), names}) || temporaryMode;
         applyFarmerStyle(world.player, profile.current.style);
         dialog.close();
         changed();
@@ -74,7 +91,7 @@ export function createFarmerPicker({app, world, renderer, storage, redraw}) {
             return profile.current.names[profile.current.style] + (temporary ? ' (session only)' : '');
         },
         open(onChange) {
-            changed = onChange;
+            changed = onChange;listFamily();
             form.elements.namedItem('style').value = profile.current.style;
             for (const id of ids) form.elements.namedItem(id).value = profile.current.names[id];
             if (!ready) {

@@ -94,6 +94,7 @@ export function collectionBadgeMarkup(entries) {
 
 export function createGameNavigation({
     farmerPicker,
+    audio,
     app,
     world,
     preferences,
@@ -185,7 +186,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.11 // HILLTOP ADVENTURES
+                        v0.0.12 // FAMILY GARDENS
                     </div>
                 </div>
             </div>
@@ -245,22 +246,14 @@ export function createGameNavigation({
             'Settings',
             'Make your garden feel just right.',
             `
+                ${audio?.settings()??''}
                 <div class="garden-setting-row">
                     <div>
-                        <strong>Background Music</strong>
-                        <small>Coming with the garden audio update</small>
+                        <strong>Controller</strong>
+                        <small>Left stick or D-pad to move. Right stick to look or scroll. A / Cross to choose, B / Circle to go back. X / Square opens Bag. Y / Triangle opens Map. LB / L1 switches view. RT / R2 sprints. Start goes home.</small>
+                        <button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>
                     </div>
-                    <span class="garden-setting-status">Coming soon</span>
                 </div>
-
-                <div class="garden-setting-row">
-                    <div>
-                        <strong>Sound Effects</strong>
-                        <small>Coming with planting and harvesting</small>
-                    </div>
-                    <span class="garden-setting-status">Coming soon</span>
-                </div>
-
                 <div class="garden-setting-row">
                     <div>
                         <strong>Camera</strong>
@@ -334,7 +327,7 @@ export function createGameNavigation({
             `
                 <div class="garden-confirmation">
                     <p>
-                        This will restart your current garden session.
+                        This erases the farms, friends and coins in this garden only.
                     </p>
 
                     <p>
@@ -382,7 +375,7 @@ export function createGameNavigation({
 
             default:
                 overlay.innerHTML = renderHome();
-                if (farmerPicker) overlay.querySelector('.farmer-picker-button').textContent = 'My Farmer · ' + farmerPicker.name;
+                if (farmerPicker) overlay.querySelector('.farmer-picker-button').textContent = 'Farmers · ' + farmerPicker.name;
         }
 
         overlay.scrollTop = 0;
