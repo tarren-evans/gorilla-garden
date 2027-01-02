@@ -3,7 +3,7 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-feature android:name="android.hardware.gamepad" android:required="false"/>
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
-    <application android:label="Gorilla Garden" android:icon="@drawable/garden" android:allowBackup="false" android:enableOnBackInvokedCallback="false"
+    <application android:label="Gorilla Garden" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:allowBackup="false" android:enableOnBackInvokedCallback="false"
         android:usesCleartextTraffic="false" android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity android:name=".GardenActivity" android:screenOrientation="sensorLandscape"

@@ -11,6 +11,7 @@ Invoke-BuildStep npm.cmd @('run','build')
 $out="$PSScriptRoot\build"
 $stage="$out\$([Guid]::NewGuid())"
 New-Item -ItemType Directory -Path "$stage\res\drawable-nodpi","$stage\classes" | Out-Null
+Copy-Item "$PSScriptRoot\res\*" "$stage\res" -Recurse
 Copy-Item dist\icons\icon-512.png "$stage\res\drawable-nodpi\garden.png"
 Copy-Item dist "$stage\assets" -Recurse
 Invoke-BuildStep "$tools\aapt2.exe" @('compile','--dir',"$stage\res",'-o',"$stage\res.zip")
