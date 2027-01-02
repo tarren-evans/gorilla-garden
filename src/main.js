@@ -250,7 +250,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.16 // WOODLAND WONDER
+            v0.0.17 // WOODLAND WONDER
         </div>
 
         <button

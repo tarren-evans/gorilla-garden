@@ -26,6 +26,8 @@ public final class GardenActivity extends Activity implements InputManager.Input
         inputs = getSystemService(InputManager.class);
         game = new WebView(this);
         setContentView(game);
+        game.setFocusableInTouchMode(true);
+        game.requestFocus();
         immersive();
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -90,12 +92,16 @@ public final class GardenActivity extends Activity implements InputManager.Input
         Arrays.fill(held,false);
         send("null");
     }
+    private boolean isRG556(InputDevice d){
+        return d!=null && ((d.getVendorId()==0x484b && d.getProductId()==0x1101)
+            || d.getName().toLowerCase(Locale.ROOT).contains("retrogame_joypad"));
+    }
     private void select(int id){
         if (device!=id) {
             clear();
             device=id;
             InputDevice d=InputDevice.getDevice(id);
-            send("{ps:"+(d!=null&&d.getVendorId()==0x054c)+"}");
+            send("{rg556:"+isRG556(d)+",ps:"+(d!=null&&d.getVendorId()==0x054c)+"}");
         }
     }
     private void button(int i,boolean down){
@@ -104,7 +110,7 @@ public final class GardenActivity extends Activity implements InputManager.Input
         send("{button:"+i+",down:"+down+"}");
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        if(e.isFromSource(InputDevice.SOURCE_GAMEPAD)||e.isFromSource(InputDevice.SOURCE_JOYSTICK)
+        if(isRG556(e.getDevice())||e.isFromSource(InputDevice.SOURCE_GAMEPAD)||e.isFromSource(InputDevice.SOURCE_JOYSTICK)
             ||e.isFromSource(InputDevice.SOURCE_DPAD)){
             for(int i=0;i<KEYS.length;i++) if(e.getKeyCode()==KEYS[i]){
                 select(e.getDeviceId());

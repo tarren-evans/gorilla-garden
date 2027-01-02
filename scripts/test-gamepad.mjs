@@ -51,3 +51,28 @@ buttons[10].pressed=false;frame();assert(input.direction().sprint);
 pad.axes[1]=0;frame();pad.axes[1]=-1;frame();assert(!input.direction().sprint);
 pad.connected=false;frame();assert(!connected);assert.equal(input.direction().y,0);
 console.log('PASS held trigger, click sprint, neutral and disconnect');
+
+for(const id of ['retrogame_joypad','RG556','Android (Vendor: 484b Product: 1101)']){
+ for(const [i,action] of ['back','confirm','map','bag'].entries()){
+  const buttons=[];buttons[i]={pressed:true};
+  const result=samplePad({id,buttons,axes:[]});
+  assert(result[action],id+' '+action);
+  assert.equal(Object.values(result).filter(v=>v===true).length,1);
+ }
+}
+console.log('PASS Contact Imminent RG556 Xbox-mode printed buttons');
+
+const clicks=[];
+const play={disabled:false,dataset:{action:'game'},classList:{add(){},remove(){}},
+ getClientRects:()=>[{}],focus(){},scrollIntoView(){},click:()=>clicks.push('play')};
+globalThis.getComputedStyle=()=>({visibility:'visible'});
+const menu={querySelectorAll:()=>[play],querySelector:()=>null,contains:b=>b===play,matches:()=>false};
+document.querySelector=s=>s==='#garden-menu'?menu:null;
+connectPad({touch:{setControllerPresent(){}},navigation:{isPlaying:()=>false}});
+pad.id='retrogame_joypad';pad.connected=true;pad.axes.fill(0);
+buttons.forEach(b=>b.pressed=false);
+buttons[1].pressed=true;frame();frame();
+assert.deepEqual(clicks,['play']);
+buttons[1].pressed=false;frame();buttons[0].pressed=true;frame();
+assert.deepEqual(clicks,['play']);
+console.log('PASS first RG556 A press starts Play once, B never confirms');

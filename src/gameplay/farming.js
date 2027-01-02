@@ -1227,7 +1227,7 @@ export function createFarmingSystem({
             const name=world.dogs.nearest();
             if(name&&world.dogs.waiting?.(name))return {label:'Meet '+name,hint:'Say hello for 5 coins!',enabled:true};
             if(name)return {label:'Walk '+name,hint:'Take '+name+' along!',enabled:true};
-            if(lookingForRue()&&!world.dogs.walking)return {label:'Explore',hint:walkHint,enabled:false};
+            if(lookingForRue()&&!world.dogs.walking)return {label:'Explore',hint:document.body?.dataset?.interact?'Move the left stick to walk. Click it to run.':walkHint,enabled:false};
             if(world.dogs.walking)return {label:'End walk',hint:'Send '+world.dogs.walking+' back to the yard.',enabled:true};
         }
         if(world.homestead?.userData.house?.inside(player.position))return {label:'Explore',hint:'Walk close to the furniture to use it.',enabled:false};

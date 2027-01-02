@@ -221,7 +221,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.16 // WOODLAND WONDER
+                        v0.0.17 // WOODLAND WONDER
                     </div>
                 </div>
             </div>
@@ -279,6 +279,7 @@ export function createGameNavigation({
     function controllerPanel() {
         return '<strong>Controller</strong><small data-pad-status>Press a controller button to connect. On RG556, try Xbox mode.</small>'+
             '<small data-pad-guide>Left stick moves. Right stick looks around. Click the left stick while moving to sprint. RT / R2 interacts. Start pauses. Select goes home.</small>'+
+            '<button type="button" class="garden-menu-button secondary" id="layout-pad">Layout · Auto</button>'+
             '<button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>'+
             '<button type="button" class="garden-menu-button secondary" id="invert-pad">Invert look</button>';
     }

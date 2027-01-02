@@ -37,6 +37,22 @@
 .home-scene .farming-interaction,.home-scene .farming-inventory,.home-scene .farming-mission{visibility:hidden}
 
 [data-pad-status]{color:#ffe18d!important;font-weight:bold}
-#swap-pad,#invert-pad{width:auto;font-size:14px;margin:8px 6px 0 0;padding:8px 12px;min-height:38px}
+#layout-pad,#swap-pad,#invert-pad{width:auto;font-size:14px;margin:8px 6px 0 0;padding:8px 12px;min-height:38px}
 body[data-interact] #farm-action:enabled::before{content:var(--pad-use);margin-right:.35em;background:#284e31;color:white;border-radius:1em;padding:.12em .4em;font-size:.8em}
 .gamepad-focus{scroll-margin:14px}
+
+/* Printed face buttons and the two narrow system keys. */
+.bag-toggle[data-pad-key]::before,.game-home-button[data-pad-key]::after{
+ content:attr(data-pad-key);display:inline-grid;place-items:center;
+ box-sizing:border-box;min-width:22px;height:22px;border:1.5px solid #ffe49a;
+ border-radius:50%;background:#163926;color:#fff5c6;font:900 13px/1 system-ui;
+ box-shadow:0 2px 0 #123821;pointer-events:none;flex:none;
+}
+.bag-toggle[data-pad-key] svg{display:none}
+.map-key[data-pad-key]::before{color:#ffe179}
+.bag-toggle[data-pad-key]:not(.map-key)::before{color:#9cdfff}
+.game-home-button[data-pad-key]::after{
+ position:absolute;top:100%;left:50%;transform:translate(-50%,-5px);
+ border-radius:20px;padding:0 6px;height:18px;white-space:nowrap;font-size:10px;
+ text-transform:uppercase;letter-spacing:.35px;
+}
