@@ -729,6 +729,12 @@ export function createFarmingState(
         addSplash(){water=Math.min(FARMING_SETTINGS.waterCapacity,water+1);},
         refillWater,
         plant,
+        rain(){
+            let count=0;
+            for(const beds of [plots,vegetableBeds])for(const plot of beds.values())if(waterCrop(plot,1))count++;
+            for(const farm of [berryGameplay,orchardGameplay,pumpkinGameplay,tropicalGameplay,rabbitGameplay])count+=farm.rain();
+            return count;
+        },
         waterPlot,
         update,
         harvest,
@@ -777,7 +783,7 @@ export function findInteraction(targets, x, z) {
 
 export function createFarmingSystem({
     getView=()=>null,
-    getBook=()=>null,
+    getBook=()=>null,weather=null,
     cue=()=>{},
     app,
     world,
@@ -1105,7 +1111,7 @@ export function createFarmingSystem({
     }
 
     function notify(message) {
-        if(/water|growing|refill/i.test(message))cue('water');
+        if(/watered|growing|refill|watering can filled/i.test(message))cue('water');
         else if(/plant|seed/i.test(message))cue('crop');
         else if(/along|joined you/i.test(message))cue('pet');
         setText(feedback, message);
@@ -1183,6 +1189,7 @@ export function createFarmingSystem({
             if(lookingForRue()&&!world.dogs.walking)return {label:'Explore',hint:walkHint,enabled:false};
             if(world.dogs.walking)return {label:'End walk',hint:'Send '+world.dogs.walking+' back to the yard.',enabled:true};
         }
+        if(world.homestead?.userData.house?.inside(player.position))return {label:'Explore',hint:'Walk close to the furniture to use it.',enabled:false};
         if(world.isAtHome?.())return {label:'Explore',hint:player.position.z<-39?'Walk up to a dog to say hello.':'The farmhouse is uphill. The garden is across the bridge.',enabled:false};
         if(finalFarm&&(target?.type.startsWith('finale-')||world.getCurrentFarm()?.id===15)){
             const id=questAction(target);
@@ -1671,10 +1678,14 @@ export function createFarmingSystem({
                 player.position.z < -21?'Follow the path downhill and cross the bridge.':'Look beside the garden gate.');
             setText(missionProgress,'Meet Rue for 5 coins');
         }
-        if(world.isAtHome?.()&&player.position.z<-57){
+        if(world.homestead?.userData.house?.inside(player.position)){
+            setText(missionTitle,'Home · Day '+(getBook()?.day??1));
+            setText(missionDescription,'Bed to sleep · Stove for treats');
+            setText(missionProgress,'Dresser to decorate');
+        }else if(world.isAtHome?.()&&player.position.z<-57){
             setText(missionTitle,'Backyard playground');
             setText(missionDescription,'Step onto the trampoline or walk up to a toy!');
-            setText(missionProgress,'Go around the house to head back.');
+            setText(missionProgress,'Walk through the back door to go home.');
         }else if(world.isAtHome?.()&&player.position.z<-40&&!lookingForRue()&&!world.dogs?.nearest()){
             setText(missionProgress,'Playground behind the house');
         }
@@ -1703,7 +1714,7 @@ export function createFarmingSystem({
         ) return false;
 
         const target = currentTarget();
-        if(target?.type==="book")return getBook().open(target.page);
+        if(target?.type==="book")return target.station?getBook().use(target.station,notify):getBook().open(target.page);
         if(target?.type==="play")return world.playground.act();
         const mode=marketKind(target);
         if(mode)return shopUI.open(mode,world.getCurrentFarm()?.id);
@@ -1799,7 +1810,7 @@ export function createFarmingSystem({
                     notify(getPigResident(r.id).name+' helped make '+PIG_CARE.yieldPerCycle+' compost!');
                 }else{
                     if(!state.pigGameplay.care(r.id))return false;
-                    pigFarm.showCareHearts(r.id);notify(getPigResident(r.id).name+' has food and water!');
+                    pigFarm.showCareHearts(r.id);cue(10);notify(getPigResident(r.id).name+' has food and water!');
                 }
             }
             refresh();onProgressChange();return true;
@@ -1820,7 +1831,7 @@ export function createFarmingSystem({
                     notify(getDairyResident(r.id).name+' gave '+DAIRY_CARE.yieldPerCycle+' milk!');
                 }else{
                     if(!persistChange(()=>state.dairyGameplay.care(r.id)))return false;
-                    dairyFarm.showCareHearts(r.id);notify(getDairyResident(r.id).name+' has food and water!');
+                    dairyFarm.showCareHearts(r.id);cue(11);notify(getDairyResident(r.id).name+' has food and water!');
                 }
             }
             refresh();return true;
@@ -1837,17 +1848,17 @@ export function createFarmingSystem({
                     const first=state.horseStock().collected===0;
                     const count=persistChange(()=>state.horseGameplay.brush(r.id));
                     if(!count)return false;
-                    horseFarm.showBrush(r.id);
+                    horseFarm.showBrush(r.id);cue('brush');
                     const name=getHorseResident(r.id).name;
                     if(count===STROKES){
-                        horseFarm.showCareHearts(r.id);
+                        horseFarm.showCareHearts(r.id);cue(12);
                         if(first){onDiscovery({key:'animal:horseHair',id:'horseHair'});onProgressChange();}
                         onHarvest({id:'horseHair',quantity:1,discovery:first,completed:false});
                         notify(name+' gave you a horse hair bundle!');
                     }else notify(name+' - '+count+' of '+STROKES+' strokes');
                 }else{
                     if(!persistChange(()=>state.horseGameplay.care(r.id)))return false;
-                    horseFarm.showCareHearts(r.id);notify(getHorseResident(r.id).name+' has food and water!');
+                    horseFarm.showCareHearts(r.id);cue(12);notify(getHorseResident(r.id).name+' has food and water!');
                 }
             }
             refresh();return true;
@@ -1868,7 +1879,7 @@ export function createFarmingSystem({
                     notify(getSheepResident(r.id).name+' provided '+SHEEP_CARE.yieldPerCycle+' wool!');
                 }else{
                     if(!state.sheepGameplay.care(r.id))return false;
-                    sheepFarm.showCareHearts(r.id);notify(getSheepResident(r.id).name+' has food and water!');
+                    sheepFarm.showCareHearts(r.id);cue(9);notify(getSheepResident(r.id).name+' has food and water!');
                 }
             }
             refresh();onProgressChange();return true;
@@ -1901,7 +1912,7 @@ export function createFarmingSystem({
             }else{
                 const r=target.type==='rabbit-care'?rabbitResident(target.id):rabbitTarget('waiting');
                 if(!r||!state.rabbitGameplay.care(r.id))return false;
-                rabbitFarm.showCareHearts(r.id);
+                rabbitFarm.showCareHearts(r.id);cue(8);
                 notify(getRabbitResident(r.id).name+' has a carrot and water!');
             }
             refresh();onProgressChange();return true;
@@ -1921,7 +1932,7 @@ export function createFarmingSystem({
             }else{
                 const r=target.type==='duck-care'?state.duckGameplay.getResident(target.id):duckTarget('waiting');
                 if(!r||!state.duckGameplay.care(r.id))return false;
-                duckFarm.showCareHearts(r.id);
+                duckFarm.showCareHearts(r.id);cue(7);
                 notify(getDuckResident(r.id).name+' has food and water!');
             }
             refresh();onProgressChange();return true;
@@ -1941,7 +1952,7 @@ export function createFarmingSystem({
             }else{
                 const r=target.type==='chicken-care'?state.chickenGameplay.getResident(target.id):chickenTarget('waiting');
                 if(!r||!state.chickenGameplay.care(r.id))return false;
-                chickenFarm.showCareHearts(r.id);
+                chickenFarm.showCareHearts(r.id);cue(6);
                 notify(getChickenResident(r.id).name+' has food and water!');
             }
             refresh();onProgressChange();return true;
@@ -2109,6 +2120,7 @@ export function createFarmingSystem({
         interact();
     });
 
+    let rainTimer=0;
     function update(delta) {
         if (!isPlaying()) return;
 
@@ -2124,6 +2136,14 @@ export function createFarmingSystem({
                 effects.celebrate(finalFarm.tile.x-farm.tile.x,finalFarm.tile.z-farm.tile.z-3);
                 onHarvest({id:trophy.id,quantity:1,discovery:true,completed:true});
                 notify('We did it! Keep our Golden Carrot.');
+            }
+        }
+        if(!weather?.raining)rainTimer=0;
+        else if((rainTimer-=elapsed)<=0){
+            rainTimer=1;
+            if(state.rain()){
+                notify('Rain gave your plants a drink!');
+                onProgressChange();
             }
         }
         state.update(elapsed,getBook()?.bonus());

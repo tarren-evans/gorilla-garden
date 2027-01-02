@@ -54,5 +54,10 @@ export function createRabbitGameplay({resources,isUnlocked,seedCapacity=99}){
   for(const {id,stage,elapsed} of data.plots)Object.assign(plots.get(id),{stage,elapsed});
   return true;
  }
- return Object.freeze({care,complete,plant,water,harvest,advance,quote,sell,stock,snapshot,restore,getResidents:careEngine.getResidents,getPlot:id=>bed(id)?{id,...bed(id)}:null,interact:id=>interactWithCrop(bed(id)?{id,...bed(id)}:null,{plant,water,harvest})});
+ function rain(){
+  let n=0;
+  if(open())for(const p of plots.values())if(waterCrop(p,1))n++;
+  return n;
+ }
+ return Object.freeze({rain,care,complete,plant,water,harvest,advance,quote,sell,stock,snapshot,restore,getResidents:careEngine.getResidents,getPlot:id=>bed(id)?{id,...bed(id)}:null,interact:id=>interactWithCrop(bed(id)?{id,...bed(id)}:null,{plant,water,harvest})});
 }

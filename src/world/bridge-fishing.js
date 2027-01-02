@@ -82,6 +82,14 @@ export function createFishing(parent){
  cylinder(net,brass,-.45,0,0,.046,.15).rotation.z=Math.PI/2;
  const salmon=makeSalmon();root.add(salmon);
  const tail=salmon.getObjectByName('Tail');
+ const armor=new T.Group();armor.name='Sturgeon scutes';salmon.add(armor);armor.visible=false;
+ mesh(armor,ball,0x607982,-.53,0,0).scale.set(.23,.089,.093);
+ for(let i=0;i<8;i++){
+  const x=-.33+i*.102,y=Math.sqrt(1-(x/.53)**2);
+  for(const s of [-1,0,1])mesh(armor,new T.OctahedronGeometry(.042),0xd6d7bd,x,(s?.038:.19)*y,s*.115*y).scale.set(1.24,.82,.62);
+ }
+ for(const s of [-1,1])for(const i of [1,2])cylinder(armor,0xb6b292,-.56,-.105,s*i*.031,.007,.107);
+
  const lip=new V(-.58,0,0),from=new V(),to=new V(),hook=new V();
  const drops=Array.from({length:12},()=>mesh(root,ball,0xbbefff));
  const camera=new T.PerspectiveCamera(60,1,.045,115);
@@ -106,13 +114,14 @@ export function createFishing(parent){
   handle.position.copy(pivot);
   const bite=phase==='bite',caught=phase==='release';
   const t=caught?time:0,lift=smooth(t,0,1.08),toss=smooth(t,1.63,2.76);
-  const pull=bite?smooth(time,0,.26):caught?1-smooth(t,1.04,1.65):0;
+  const pulling=phase==='pull';
+  const pull=pulling?1-.68*smooth(time,0,1.18):bite?smooth(time,0,.26):caught?1-smooth(t,1.04,1.65):0;
   const tension=pull*(.87+.13*Math.sin(time*9));
   const cast=ready?1:phase==='waiting'?1-smooth(time,0,.62):0;
   const pitch=T.MathUtils.lerp(1.03,.44+cast*.195+.32*lift-.42*smooth(t,1.49,2.15)+.14*smooth(t,2.15,2.9),held);
   const yaw=T.MathUtils.lerp(-.46,.26+.11*lift-.33*smooth(t,1.35,2.04)+.22*smooth(t,2.6,3.4),held);
   const bend=.14+.75*tension+.22*Math.sin(toss*Math.PI);
-  crank.rotation.z=-lift*27;
+  crank.rotation.z=pulling?-Math.PI*6*smooth(time,0,1.1):-lift*27;
   handle.rotation.set(0,yaw,pitch,'YXZ');
   end.set(.53,0,0).applyQuaternion(handle.quaternion).add(pivot);
   lineStart.set(.27,-.112,0).applyQuaternion(handle.quaternion).add(pivot);
@@ -191,13 +200,15 @@ export function createFishing(parent){
   });
  }
  function dress({id,length}){
-  const [side,back,fin]=[[0xef7255,0x466569,0x823e3c],[0xffa5ae,0x448673,0x595c5c],[0x459fd1,0x234570,0xffc452],[0xffbc29,0xe68316,0xf45522]][id];
+  const [side,back,fin]=[[0xef7255,0x466569,0x823e3c],[0xffa5ae,0x448673,0x595c5c],[0x459fd1,0x234570,0xffc452],[0xffbc29,0xe68316,0xf45522],[0x819b9f,0x405563,0x4b6779]][id];
+  armor.visible=id===4;lip.x=id===4?-.75:-.58;
   salmon.children[0].material.color.setHex(side);
   salmon.children[1].material.color.setHex(back);
   salmon.children[3].material.color.setHex(back);
   tail.children[0].material.color.setHex(fin);
   salmon.scale.setScalar(.7+.0045*length);
-  salmon.scale.y*=id===2?1.48:1;
+  salmon.scale.y*=id===2?1.48:id===4?.8:1;
+  salmon.scale.x*=id===4?1.2:1;
  }
  return {update,view,dress};
 }

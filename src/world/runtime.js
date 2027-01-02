@@ -152,6 +152,7 @@ export function createWorldRuntime(scene, options = {}) {
         isBlocked(x,z) { return navigation.isBlocked(x,z); },
         move(x,z,dx,dz) { return navigation.move(x,z,dx,dz); }
     });
+    let sound;
     const flyover=createGeese(countrysideRoot);
     const jefe=createJefe(actorRoot,props.player,navigationView);
     const dogs=createDogs(actorRoot,props.player,navigationView,id=>loadedFarms.has(id));
@@ -222,10 +223,11 @@ export function createWorldRuntime(scene, options = {}) {
         }
         if(changed) rebuildNavigation();
         dogs.update(delta,playground.origin??p);
+        homestead.userData.house.update(delta,p,dogs);
         playground.update(delta);
         jefe.update(delta);
-        flyover(delta,p);
-        ground.userData.updateRiver(delta);
+        flyover(delta,p,sound);
+        ground.userData.updateRiver(delta,p,sound);
         // Animate the flock only while the player is on the farm.
         if(getCurrentFarm()?.id===15)loadedFarms.get(15).animate(delta,props.player.position);
         if(getCurrentFarm()?.id===14)loadedFarms.get(14).animate(delta,props.player.position);
@@ -287,6 +289,7 @@ export function createWorldRuntime(scene, options = {}) {
         firstFarm,
         navigation: navigationView,
         homestead, dogs, jefe, playground,
+        onSound(fn){sound=fn;},
         isAtHome:()=>atHome(props.player.position.x,props.player.position.z),
         movementBounds: movementBoundsView,
         get expansion() { return expansion; },

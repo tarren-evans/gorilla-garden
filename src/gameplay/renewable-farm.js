@@ -138,6 +138,11 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
             return true;
         },
         interact(id) { return interactWithCrop(access(id)?.plot,{plant,water,harvest}); },
+        rain() {
+            let count=0;
+            if(unlocked())for(const b of beds.values())if(waterRenewable(b.plot,1))count++;
+            return count;
+        },
         advance(delta) {
             if (unlocked()) for (const b of beds.values()) {
                 if (b.crop.renewable) advanceRenewable(b.plot,b.crop,delta);

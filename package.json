@@ -1,13 +1,15 @@
 {
   "name": "gorilla-garden",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "private": true,
   "type": "module",
   "description": "A colorful farming adventure.",
   "scripts": {
+    "predev": "node scripts/wildlife.mjs --dev",
+    "preplay": "node scripts/wildlife.mjs --dev",
     "dev": "vite",
     "play": "vite --mode playtest --host 127.0.0.1 --port 5182 --strictPort",
-    "build": "vite build && node scripts/generate-sw.mjs",
+    "build": "vite build && node scripts/wildlife.mjs && node scripts/generate-sw.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

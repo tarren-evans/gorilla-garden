@@ -246,7 +246,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.12 // FAMILY GARDENS
+            v0.0.13 // HEARTH AND RIVER
         </div>
 
         <button
@@ -368,7 +368,7 @@ function initialize() {
     const harvestBanners = createHarvestBanners(app,()=>audio.enabled);
     let discoveryTracker,book;
     const farming = createFarmingSystem({
-        getBook:()=>book,cue:audio.cue,
+        getBook:()=>book,weather,cue:audio.cue,
         getView:()=>cameraSystem.getCamera(),
         app,
         world,
@@ -632,12 +632,14 @@ function initialize() {
         }
     });
 
+    let indoorZoom=1;
     function render() {
         if (contextLost) return;
 
         if (navigation?.isPlaying()) {
             sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
-            world.homestead.userData.cutaway(props.player.position,cameraSystem.getCamera()===camera&&!welcome.active);
+            world.homestead.userData.cutaway(props.player.position,cameraSystem.getCamera()===camera&&!welcome.active&&!book?.actions3D.active);
+            if(book?.actions3D.active)return book.actions3D.render(renderer,scene,viewportWidth/viewportHeight);
             if(welcome.active)return welcome.render(renderer,scene,sky,viewportWidth/viewportHeight);
             if(farming.harvest?.active){
                 farming.harvest.render(renderer,scene,props.player,viewportWidth/viewportHeight);
@@ -655,7 +657,15 @@ function initialize() {
                 return;
             }
             sky.follow(cameraSystem.getCamera());
-            renderer.render(scene, cameraSystem.getCamera());
+            const view=cameraSystem.getCamera();
+            if(view===camera){
+                const base=view.zoom;
+                const indoor=world.homestead.userData.house.inside(props.player.position);
+                indoorZoom+=((indoor?2.65:1)-indoorZoom)*.14;
+                if(Math.abs(indoorZoom-1)<.001)indoorZoom=1;
+                view.zoom=base*indoorZoom;view.updateProjectionMatrix();
+                try{renderer.render(scene,view);}finally{view.zoom=base;view.updateProjectionMatrix();}
+            }else renderer.render(scene,view);
             return;
         }
 
@@ -825,7 +835,7 @@ function initialize() {
     });
 
     const pad=connectPad({navigation,book,farming,camera:cameraSystem,overhead:overheadControls,
-        storage:slots.storage,locked:()=>welcome.active||farming.harvest?.active});
+        storage:slots.storage,locked:()=>welcome.active||book.actions3D.active||farming.harvest?.active});
     if (developerMode) {
         const badge = document.createElement('div');
         badge.textContent = 'DEV SANDBOX - no persistent progress';

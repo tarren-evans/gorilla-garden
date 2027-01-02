@@ -1,3 +1,4 @@
+import {buildHouse} from './living-space.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {getGardenMaterial} from './materials.js';
@@ -11,7 +12,7 @@ export function createHomestead(parent){
  const root=new THREE.Group();
  root.name='North bank farmhouse';
  root.position.set(homeX,hill,homeZ);parent.add(root);
- const scenery=new Map(),building=new Map();
+ const scenery=new Map(),building=new Map(),shell=new Map(),nearWalls=new Map(),inside=new Map();
  let batches=scenery;
  const ivory=0xffe6b7,cedar=0xa96537,oak=0x71432c,red=0xb83f36,green=0x24554c;
  const pane=0xffcf66;
@@ -167,35 +168,7 @@ export function createHomestead(parent){
  carrot.dispose();
  ox=oy=oz=0;
  batches=building;
- // Painted clapboard farmhouse with a central loft, chimney and sheltered porch.
- box(0,2.14,-4.8,9.25,4.08,6.36,red);
- for(let i=-10;i<=10;i++)box(i*.44,2.14,-1.594,.056,4.05,.072,0xd35843);
- for(const s of [-1,1]){
-  box(4.55*s,2.13,-1.56,.19,4.09,.19,ivory);
-  windowAt(s*2.63,2.17,-1.48,1.38,1.48);
-  for(const side of [-1,1])box(s*2.63+side*.94,2.17,-1.41,.36,1.59,.1,green);
-  for(const z of [-6.1,-3.4]){
-   box(s*4.64,2.24,z,.1,1.68,1.49,ivory);
-   for(const i of [-1,1])box(s*4.71,2.24,z+i*.34,.08,1.43,.58,pane,'enamel');
-  }
- }
- roof(0,-4.8,9.25,6.36,4.18,2.74,green,red);
- windowAt(0,5.25,-1.55,1.39,1.24);
- box(3.07,5.71,-5.32,.77,3.25,.72,0x984731);
- box(3.07,7.32,-5.32,.91,.19,.89,oak);
- box(0,1.76,-1.45,1.82,2.86,.16,ivory);
- box(0,1.71,-1.33,1.55,2.7,.1,green);
- windowAt(0,2.22,-1.23,.87,.82);
- bud(.57,1.52,-1.18,.088,.088,.088,0xffc024,'enamel');
- box(0,.28,-.89,7.32,.36,1.48,cedar);
- for(let i=0;i<2;i++)box(0,.16+i*.085,.43-i*.36,2.52,.13+i*.17,.36,0xe7b36c);
- for(const x of [-3.55,-1.46,1.46,3.55])box(x,1.96,-.25,.18,3,.18,ivory);
- box(0,3.43,-.87,7.73,.21,1.91,green,'paint');
- box(0,3.27,.025,7.73,.19,.13,ivory);
- for(const s of [-1,1]){
-  box(2.57*s,1.21,-.23,2.11,.13,.14,ivory);
-  for(let i=0;i<6;i++)box(s*(1.72+i*.31),.83,-.23,.08,.78,.09,ivory);
- }
+ const house=buildHouse(root,{box,bud,roof,windowAt,batch:b=>batches=b,building,shell,nearWalls,inside});
  batches=scenery;
  // Shared shelters on both sides of the yard.
  for(const [x,z] of kennelSites){
@@ -247,22 +220,22 @@ export function createHomestead(parent){
   for(let j=0;j<3;j++)bud(x+.16*Math.cos(j*2),.52+.08*Math.cos(i+j),z+.16*Math.sin(j*2),.11,.12,.11,[0xffcd36,0xff936c,0xfff4cd][i%3],'petal');
  }
  const walls=[];
- for(const batch of [scenery,building])for(const [surface,parts] of batch){
+ for(const batch of [scenery,building,shell,nearWalls,inside])for(const [surface,parts] of batch){
   const geometry=mergeGeometries(parts);
   const material=getGardenMaterial(0xffffff,surface).clone();
   material.vertexColors=true;
-  if(batch===building)walls.push(material);
+
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Homestead '+surface;
+  if(batch!==scenery)walls.push({batch,mesh});
   mesh.userData.walkway=surface==='path';
   root.add(mesh);
   for(const part of parts)part.dispose();
  }
- // Let overhead players see the lawn behind the roof.
+ root.userData.house=house;
  root.userData.cutaway=(p,overhead)=>{
-  const opacity=overhead?1-.84*THREE.MathUtils.smoothstep(homeZ-p.z,7,10):1;
-  for(const m of walls){
-   m.opacity=opacity;
-   if(m.transparent!==(opacity<1)){m.transparent=opacity<1;m.needsUpdate=true;}
+  const cut=house.cutaway(p,overhead);
+  for(const {batch,mesh} of walls){
+   mesh.visible=batch===inside?house.near:batch===shell||!cut;
   }
  };
  return root;

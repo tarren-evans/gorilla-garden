@@ -1,3 +1,4 @@
+import {insideHouse} from './homestead-layout.js';
 import * as T from 'three';
 
 // The short daylight cycle affects light and wildlife only. Nothing spoils.
@@ -12,7 +13,7 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
  }
  for(let i=0;i<20;i++)wings.setColorAt(i,color.setHex(i>=10?0xfffce2:[0xf87331,0x49cdf6,0xffdc43,0xea79ad,0xb295ff][i>>1]));
  const noon=new T.Color(0xfff3d4),sunset=new T.Color(0xffad76),blue=new T.Color(0x9ebfea);
- let time=notes.time;
+ let time=notes.time,rainLevel=0;
  function update(delta){
   time+=Math.min(.1,delta);
   if(time>=360){time-=360;notes.day=Math.min(99999,notes.day+1);}
@@ -25,6 +26,7 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
   ambient.intensity=2-night*.62-wet*.15;
   sky.tint(night,wet,dusk);
   rain.visible=wet>.01;
+  rainLevel=rain.visible?wet:0;
   const p=player.position;
   if(rain.visible){
    rain.material.opacity=wet*.6;
@@ -32,6 +34,7 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
    for(let i=0;i<rain.count;i++){
     const h=(i*.618+time*.83)%1;
     pose.position.set(p.x+16*((i*.35713)%1-.5)+h,p.y+10-11*h,p.z+16*((i*.47213)%1-.5));
+    if(insideHouse(pose.position.x,pose.position.z)&&pose.position.y<10)pose.position.y=-10;
     pose.updateMatrix();rain.setMatrixAt(i,pose.matrix);
    }
    rain.instanceMatrix.needsUpdate=true;
@@ -57,5 +60,5 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
   }
   for(const m of [bees,stripes,wings])m.instanceMatrix.needsUpdate=true;
  }
- return {update,reset(){time=notes.time;update(0);},get raining(){return rain.visible;}};
+ return {update,reset(){time=notes.time;update(0);},get nightfall(){return time>211&&time<334;},get rainLevel(){return rainLevel;},get raining(){return rain.visible;}};
 }

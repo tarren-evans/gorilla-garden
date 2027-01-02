@@ -41,7 +41,8 @@ export function createGeese(parent){
  unit.dispose();
  const pose=new T.Object3D();
  let wait=16,age=0,pass=0;
- return function update(dt,player){
+ return function update(dt,player,sound){
+  const last=flock.visible?age:-1;
   if(!(dt>0))return;
   if(!flock.visible){
    wait-=dt;
@@ -51,6 +52,13 @@ export function createGeese(parent){
    flock.rotation.y=Math.atan2(36,-25)+(pass%2?0:Math.PI);
    flock.position.set(player.x+3,player.y+13,player.z+4);
   }else age+=dt;
+  for(const mark of [7.6,9.35,10.5]){
+   if(last<mark&&age>=mark&&age<mark+.5){
+    const along=(mark-9)*7;
+    const gap=Math.hypot(flock.position.x+Math.sin(flock.rotation.y)*along-player.x,flock.position.z+Math.cos(flock.rotation.y)*along-player.z);
+    if(gap<26)sound?.('geese',1-gap/31);
+   }
+  }
   if(age>=19){
    flock.visible=false;
    wait=60+(pass*37)%49;

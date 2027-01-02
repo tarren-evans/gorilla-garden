@@ -33,3 +33,5 @@
  .tiles button{line-height:1;padding:1px;font-size:12px}
  .tiles small{font-size:10px}
 }
+
+.home-scene .farming-interaction,.home-scene .farming-inventory,.home-scene .farming-mission{visibility:hidden}

@@ -1,6 +1,6 @@
 export const breeds=['Rue','Ziggy','Fiona','Kona','Oakland'];
 export const perks=['Plants grow faster','Animals get ready faster','Find bigger fish','Refill one splash every 15 seconds','Help both plants and animals'];
-export const species=['Salmon','Rainbow trout','Bluegill','Golden carp'];
+export const species=['Salmon','Rainbow trout','Bluegill','Golden carp','Sturgeon'];
 export const flowers=['Daisies','Poppies','Lavender'];
 export const colors=[0xfff6db,0xf64f53,0xb098fa];
 export const decor=['Braided rug','Window flowers','Star garland'];
@@ -10,16 +10,17 @@ export function fieldNotes(raw){
  return {
   day:int(raw?.day)||1,time:int(raw?.time,359),
   hearts:breeds.map((_,i)=>int(raw?.hearts?.[i],5)),
-  fish:species.map((_,i)=>({count:int(raw?.fish?.[i]?.count),best:int(raw?.fish?.[i]?.best,120)})),
+  fish:species.map((_,i)=>({count:int(raw?.fish?.[i]?.count),best:int(raw?.fish?.[i]?.best,i===4?240:120)})),
   decor:decor.map((_,i)=>raw?.decor?.[i]===true),
   beds:flowers.map((_,i)=>int(raw?.beds?.[i],3)),
   treats:int(raw?.treats,9),bouquets:int(raw?.bouquets)
  };
 }
-export function catchFish(notes,friend,random=Math.random){
- const first=notes.fish.findIndex(f=>!f.count);
- const id=first===0?0:first>0&&random()<.52?first:Math.floor(random()*species.length);
- const length=Math.round([35,21,10,27][id]+random()*[40,34,17,39][id]+(friend==='Fiona'?8:0));
+export const sturgeonDue=notes=>notes.fish.reduce((n,f)=>n+f.count,0)%5===4;
+export function catchFish(notes,friend,random=Math.random,giant=false){
+ const first=notes.fish.slice(0,4).findIndex(f=>!f.count);
+ const id=giant?4:first===0?0:first>0&&random()<.52?first:Math.floor(random()*4);
+ const length=Math.round([35,21,10,27,112][id]+random()*[40,34,17,39,90][id]+(friend==='Fiona'?8:0));
  const f=notes.fish[id];f.count=Math.min(99999,f.count+1);
  const record=length>f.best;f.best=Math.max(length,f.best);
  return {id,name:species[id],length,record};

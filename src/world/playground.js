@@ -89,8 +89,10 @@ export function createPlayground(home,parent,player){
  const fish=createFishing(parent);
  let blend=0;
  let caught='Salmon',record=null;
- function onCatch(fn){record=fn;}
+ let challenge=()=>false,giant=false,pulls=0;
+ function onCatch(fn,due=()=>false){record=fn;challenge=due;}
  const p=player.position;
+ let playSound=null;
  let ride=null,origin=null,time=0,phase=null,elapsed=0,side=1;
  const target={type:'play'};
  const byWater=()=>Math.abs(p.x-bridgeX)<1.5&&Math.abs(p.z-nearRiverZ(bridgeX))<1.65;
@@ -111,7 +113,9 @@ export function createPlayground(home,parent,player){
    rock:['Seesaw','Go up and down!'],
    swing:['Swing','Ride the swing!'],
    sand:castle.visible?['Start over','Clear your sandcastle.']:['Build','Make a sandcastle!'],
-   fish:phase==='bite'?['Reel in!','A fish! Tap to catch and let it go.']:
+   fish:phase==='pull'?['Hold on!','The sturgeon is pulling. Wait for Reel!']:
+    phase==='bite'&&giant?['Reel! '+(pulls+1)+'/3','A big sturgeon! Tap once to reel.']:
+    phase==='bite'?['Reel in!','A fish! Tap to catch and let it go.']:
     phase==='waiting'?['Fishing…','Wait for a bite!']:phase==='release'?elapsed<1.08?['Reeling in','Here it comes!']:elapsed<1.63?['Caught it!',caught]:elapsed<2.69?['Let it go!',caught]:['Splash!','Swim free, little fish!']:
     phase==='ready'?['Cast line','Ready to fish! Walk away to put the rod back.']:['Pick up rod','Take the fishing rod from the rail.']
   }[kind];
@@ -128,13 +132,15 @@ export function createPlayground(home,parent,player){
   if(!kind||!describe().enabled)return false;
   if(ride)finish();
   else if(kind==='fish'){
+   if(phase==='ready'){giant=challenge();pulls=0;}
+   if(phase==='bite'&&giant&&++pulls<3){phase='pull';elapsed=0;return true;}
    if(phase==='bite'&&record){
-    const result=record();
+    const result=record(giant);
     fish.dress(result);
     caught=result.name+' • '+result.length+' cm'+(result.record?' • Best!':'');
    }
    phase=!phase?'ready':phase==='ready'?'waiting':'release';elapsed=0;}
-  else if(kind==='sand')castle.visible=!castle.visible;
+  else if(kind==='sand'){castle.visible=!castle.visible;playSound='sand';}
   else{
    origin=p.clone();ride=kind;time=0;
    side=p.x<homeX+(kind==='rock'?-5:4)?-1:1;
@@ -146,6 +152,7 @@ export function createPlayground(home,parent,player){
   if(!byWater())phase=null;
   if(phase){
    elapsed+=dt;
+   if(phase==='pull'&&elapsed>=1.18){phase='bite';elapsed=0;}
    if(phase==='waiting'&&elapsed>=2){phase='bite';elapsed=0;}
    if(phase==='release'&&elapsed>=releaseDuration)phase=null;
   }
@@ -156,7 +163,11 @@ export function createPlayground(home,parent,player){
    if(nearby()==='jump')p.y+=.225;
    return;
   }
+  const before=time;
   time+=dt;
+  // Follow actual mat contact and the wood moving through its midpoint.
+  if(ride==='jump'&&Math.floor(before)<Math.floor(time))playSound='jump';
+  if(ride!=='jump'&&Math.floor(before/1.25)<Math.floor(time/1.25)&&time<5)playSound=ride;
   const t=Math.min(time/(ride==='jump'?3:5),1);
   const wave=Math.sin(t*Math.PI*4)*Math.sin(t*Math.PI);
   if(ride==='jump')p.y=origin.y+2.55*Math.abs(Math.sin(t*3*Math.PI));
@@ -174,5 +185,5 @@ export function createPlayground(home,parent,player){
   if(t===1)finish();
  }
  update(0);
- return {onCatch,get soundPhase(){return phase==='release'&&elapsed>=2.69?'splash':phase;},get fishingView(){return blend>0?fish.view:null;},get fishingBlend(){return blend;},target,nearby,describe,act,update,finish,get riding(){return !!ride;},get origin(){return origin;}};
+ return {onCatch,takeSound(){const event=playSound;playSound=null;return event;},get soundPhase(){return phase==='release'&&elapsed>=2.69?'splash':phase;},get fishingView(){return blend>0?fish.view:null;},get fishingBlend(){return blend;},target,nearby,describe,act,update,finish,get riding(){return !!ride;},get origin(){return origin;}};
 }

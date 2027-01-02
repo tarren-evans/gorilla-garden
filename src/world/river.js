@@ -186,9 +186,9 @@ export function dressRiver(parent,terrain,river){
  pose.rotation.x=-Math.PI/2;
  const leap=salmon(parent);
  let time=0;
- return function updateRiver(dt){
+ return function updateRiver(dt,p,sound){
   if(!Number.isFinite(dt)||dt<=0)return;
-  time+=dt;glints.visible=true;leap(time);
+  time+=dt;glints.visible=true;leap(time,p,sound);
   feeder.offset.set(-(time*.105%1),-(time*.099%1));
   current.offset.x=-(time*.155%1);
   waterfall.offset.x=time*.68%1;
@@ -243,10 +243,14 @@ function salmon(parent){
   fish.visible=splash.visible=false;parent.add(fish,splash);
   return {x,fish,splash,phase: i===0?.15:i*3.3};
  });
- return time=>{
+ return (time,p,sound)=>{
   for(const {x,fish,splash,phase} of sites){
    const t=((time+phase)%7.4)/1.14;
    fish.visible=t<1;
+   if(p&&!splash.visible&&t>=1&&t<1.54){
+    const gap=Math.hypot(p.x-x+1.6,p.z-nearRiverZ(x));
+    if(gap<13)sound?.('salmon',1-gap/13);
+   }
    splash.visible=t>=1&&t<1.54;
    if(fish.visible){
     fish.position.set(x+1.6-3.2*t,5.8*t*(1-t)-.27,nearRiverZ(x));

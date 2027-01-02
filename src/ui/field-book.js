@@ -1,5 +1,5 @@
-import {room} from './farmhouse-art.js';
-import {breeds,perks,species,flowers,decor,costs,catchFish,growthBonus} from '../gameplay/field-notes.js';
+import {homeActions} from '../world/home-actions.js';
+import {breeds,perks,species,flowers,decor,costs,sturgeonDue,catchFish,growthBonus} from '../gameplay/field-notes.js';
 import {mapTrail} from '../world/map-trail.js';
 import {sunGarden} from '../world/sun-garden.js';
 
@@ -15,18 +15,56 @@ export function createBook({app,world,weather,state,notes,save,stop}){
  const house={name:'Farmhouse',x:60,z:-47.4},garden={name:'Friendship garden',x:60,z:-61.5};
  const bridge={name:'Fishing bridge',x:6,z:-19};
  let page='Map',sites=[],helper,water=0,petCooldown=0;
- world.playground.onCatch(()=>{
-  const fish=catchFish(notes,dogs.walking);
+ world.playground.onCatch(giant=>{
+  const fish=catchFish(notes,dogs.walking,Math.random,giant);
   save();return fish;
- });
+ },()=>sturgeonDue(notes));
  function destination(site,label,locked=false){
   sites.push(site);return btn('go'+(sites.length-1),label,locked);
  }
- const home=()=>Math.hypot(p.x-house.x,p.z-house.z)<1.62;
+ const actions3D=homeActions(world.homestead,world.avatar);
+ const living=world.homestead.userData.house;
+ const home=()=>living.inside(p);
+ const dress=()=>living.dress(notes,state.finale.earned);
+ dress();
+ const actions={
+  bed:['Sleep','Sleep until morning.'],
+  kitchen:['Bake treats','Make three dog treats.'],
+  dresser:['Decorate','Choose decorations for your home.'],
+  hearth:['Warm up','Rest beside the fireplace.'],
+  sofa:['Sit down','Take a break by the window.']
+ };
+ function use(id,notify){
+  if(actions3D.active||id!==living.station(p))return false;
+  if(id==='dresser')return open('House');
+  if(id==='sofa'||id==='hearth'){
+   stop();actions3D.start(id);
+   notify(id==='sofa'?'A cozy spot to rest!':'Toasty warm!');
+   return true;
+  }
+  const before=structuredClone(notes),snapshot=state.exportSave();
+  if(id==='bed'){
+   state.update(360-notes.time);state.refillWater();
+   notes.time=0;notes.day=Math.min(99999,notes.day+1);
+  }else if(id==='kitchen'&&notes.treats<=6)notes.treats+=3;
+  else return false;
+  if(!save()){Object.assign(notes,before);state.restoreSave(snapshot);notify('Could not save. Try again.');return false;}
+  stop();actions3D.start(id);
+  if(id==='bed'){
+   weather.reset();
+   app.querySelector('canvas')?.animate?.([{filter:'brightness(1)'},{filter:'brightness(.14)'},{filter:'brightness(1)'}],{duration:2800,delay:400});
+  }
+  notify(id==='bed'?'Good morning! Your watering can is full.':'Three warm treats for the dogs!');
+  return true;
+ }
  const inGarden=()=>Math.hypot(p.x-60,p.z+63)<3.1;
  function nearby(){
   if(world.playground.riding)return;
-  if(home())return {type:'book',page:'House',label:'Go inside',hint:'Visit the farmhouse!',enabled:true};
+  const station=living.station(p);
+  if(station){
+   const [label,hint]=actions[station],full=station==='kitchen'&&notes.treats>6;
+   return {type:'book',station,label,hint:full?'Share treats with your dogs first.':hint,enabled:!full};
+  }
   if(state.finale.earned&&inGarden())return {type:'book',page:'Garden',label:'Grow flowers',hint:'Garden with your gorilla friend.',enabled:true};
  }
  function map(){
@@ -52,7 +90,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
   }).join('')+'<p>Make treats in the farmhouse kitchen.</p>';
  }
  function fishPage(){
-  return '<p>Catch and release all four fish to earn a shelf trophy.</p>'+species.map((name,i)=>{
+  return '<p>Catch the first four kinds for a trophy. Every fifth catch is a sturgeon. Reel three times!</p>'+species.map((name,i)=>{
    const f=notes.fish[i];
    return '<article><b>🐟 '+(f.count?name:'Mystery fish')+'</b>'+(f.count?f.count+' caught · Best '+f.best+' cm':'Undiscovered')+'</article>';
   }).join('')+destination(bridge,'Go fishing');
@@ -60,8 +98,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
  function housePage(){
   if(!home())return '<p>Come inside to rest, cook and decorate.</p>'+destination(house,'Show the way home');
   const coins=state.snapshot().coins;
-  return '<p>Day '+notes.day+' · '+(notes.time<90?'Morning':notes.time<165?'Afternoon':notes.time<215?'Sunset':notes.time<343?'Night':'Dawn')+'</p>'+room(notes,state.finale.earned)+'<p>'+coins+' coins · '+notes.treats+' treats · '+notes.bouquets+' bouquets</p>'+
-   btn('rest','Sleep until morning')+btn('bake','Bake 3 dog treats',notes.treats>6)+
+  return '<p>Day '+notes.day+' · '+(notes.time<90?'Morning':notes.time<165?'Afternoon':notes.time<215?'Sunset':notes.time<343?'Night':'Dawn')+'</p>'+'<p>Use the bed to sleep and the stove to bake treats.</p>'+'<p>'+coins+' coins · '+notes.treats+' treats · '+notes.bouquets+' bouquets</p>'+
    decor.map((name,i)=>'<article>'+name+btn('buy'+i,notes.decor[i]?'Owned':costs[i]+' coins',notes.decor[i]||coins<costs[i])+'</article>').join('')+
    '<small>Earn shelf trophies for the Golden Carrot, four fish and five full friendships.</small>';
  }
@@ -79,7 +116,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
   dialog.querySelector('footer').textContent=msg||'My field book';
  }
  function open(tab='Map'){
-  if(dialog.open||app.querySelector('dialog[open]'))return false;
+  if(actions3D.active||dialog.open||app.querySelector('dialog[open]'))return false;
   stop();page=tab;draw();dialog.showModal();return true;
  }
  entry.onclick=()=>open();
@@ -93,12 +130,6 @@ export function createBook({app,world,weather,state,notes,save,stop}){
   const i=Number(cmd.at(-1)),before=structuredClone(notes),snapshot=state.exportSave();
   let msg='';
   if(page==='House'&&home()){
-   if(cmd==='rest'){
-    state.update(360-notes.time);state.refillWater();
-    notes.time=0;notes.day=Math.min(99999,notes.day+1);
-    msg='Good morning! Watered plants grew and your can is full.';
-   }
-   if(cmd==='bake'&&notes.treats<=6){notes.treats+=3;msg='Three warm treats for the dogs!';}
    if(cmd.startsWith('buy')&&!notes.decor[i]&&state.spendExpansion(costs[i])){notes.decor[i]=true;msg='Your new decoration is up!';}
   }else if(page==='Dogs'&&[dogs.walking,dogs.nearest()].includes(breeds[i])&&!dogs.waiting(breeds[i])){
    if(notes.hearts[i]>=5)return draw(breeds[i]+' loves you!');
@@ -114,17 +145,18 @@ export function createBook({app,world,weather,state,notes,save,stop}){
   }
   if(!msg)return;
   if(!save()){Object.assign(notes,before);state.restoreSave(snapshot);return draw('Could not save. Please try again.');}
-  if(cmd==='rest')weather.reset();
-  draw(msg);
-  if(cmd==='rest')dialog.querySelector('.cutaway')?.animate([{filter:'brightness(.32)'},{filter:'brightness(1)'}],{duration:1050});
+  dress();draw(msg);
  };
  function update(dt){
   if(state.finale.earned){helper??=sunGarden(world,notes);helper.update(dt);}
+  actions3D.update(dt);
+  app.classList.toggle("home-scene",actions3D.active);
+  if(home())dress();
   trail.update(dt);
   if(dialog.open)return;
   petCooldown=Math.max(0,petCooldown-dt);
   if(dogs.walking==='Kona'&&(water+=dt)>=15){water=0;state.addSplash();}
   const label=trail.goal?'Map ↗':'Map';if(entry.textContent!==label)entry.textContent=label;
  }
- return {open,nearby,update,bonus:()=>growthBonus(notes,dogs.walking),get active(){return dialog.open;},close:()=>dialog.close()};
+ return {get day(){return notes.day;},open,use,nearby,update,bonus:()=>growthBonus(notes,dogs.walking),actions3D,get active(){return dialog.open||actions3D.active;},close(){actions3D.finish();app.classList.remove("home-scene");dialog.close();}};
 }

@@ -29,6 +29,11 @@ export function createBerryGameplay(resources, isUnlocked) {
     return Object.freeze({plant,water,harvest,
         restore(plots) { for (const p of plots) { const b=beds.get(p.id); Object.assign(b.plot,{cropId:p.cropId,stage:p.stage,elapsed:p.elapsed,established:p.established}); } },
         interact(id) { return interactWithCrop(access(id)?.plot,{plant,water,harvest}); },
+        rain() {
+            let count=0;
+            if(isUnlocked()===true)for(const b of beds.values())if(waterRenewable(b.plot,1))count++;
+            return count;
+        },
         advance(delta) { if (isUnlocked() === true) for (const b of beds.values()) advanceRenewable(b.plot,b.crop,delta); },
         getPlot(id) { const b=beds.get(id); return b ? {...b.plot,cropType:b.crop.id} : null; },
         snapshot() { return [...beds.values()].map(b=>({...b.plot,cropType:b.crop.id})); }

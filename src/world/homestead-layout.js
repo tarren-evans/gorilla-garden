@@ -27,7 +27,17 @@ export const homeRegions=[
     {minX:homeX-10.3,maxX:homeX+10.3,minZ:homeZ-24.3,maxZ:homeZ+8.3}
 ];
 export const atHome=(x,z)=>z<-12&&homeRegions.some(r=>x>=r.minX&&x<=r.maxX&&z>=r.minZ&&z<=r.maxZ&&(!r.contains||r.contains(x,z)));
-export const elevation=(x,z)=>z<-23?rise(x):0;
+export function insideHouse(x,z){
+ return Math.abs(x-homeX)<4.55&&z<homeZ-1.62&&z>homeZ-7.98;
+}
+export function elevation(x,z){
+ if(z>=-23)return 0;
+ const dx=Math.abs(x-homeX),dz=z-homeZ;
+ if(insideHouse(x,z)||dx<3.65&&dz<=-.13&&dz>=-1.62)return hill+.36;
+ if(dx<1.36&&dz>-.13&&dz<.61)return hill+.36*(.61-dz)/.74;
+ if(dx<1.36&&dz<=-7.98&&dz>-9.18)return hill+.36*(dz+9.18)/1.2;
+ return rise(x);
+}
 export function yardDistance(x,z){
     return Math.min(Math.hypot(Math.max(0,Math.abs(x-homeX)-11),Math.max(0,Math.abs(z-homeZ+8)-17)),
         x>=-10&&x<=76&&z>=-56&&z<=-12?Math.max(0,laneDistance(x,z)-1.5):Infinity);
@@ -38,9 +48,20 @@ export const homeSolids=[];
 function solid(id,x,z,w,d){
     homeSolids.push({id,minX:homeX+x-w/2,maxX:homeX+x+w/2,minZ:homeZ+z-d/2,maxZ:homeZ+z+d/2});
 }
-solid('farmhouse',0,-4.8,9.3,6.4);
-solid('front porch',0,-.88,7.35,1.5);
-solid('porch steps',0,.23,2.55,.74);
+for(const s of [-1,1]){
+ solid('side wall '+s,s*4.55,-4.8,.18,6.54);
+ for(const z of [-1.62,-7.98])solid('wall '+s+' '+z,s*2.8,z,3.5,.18);
+ solid('porch rail '+s,2.5*s,-.24,2.27,.2);
+ solid('porch edge '+s,3.61*s,-.92,.12,1.4);
+}
+export const furniture=[
+ ['bed',-3.49,-6.25,1.69,2.76],
+ ['hearth',-1.88,-7.32,1.56,1.08],
+ ['kitchen',2.8,-7.22,3.06,1.13],
+ ['sofa',-2.91,-2.6,2.76,1.06],
+ ['dresser',3.09,-2.31,2.15,.86]
+];
+for(const item of furniture)solid(...item);
 kennelSites.forEach(([x,z],i)=>solid('kennel-'+i,x,z,2.46,2.28));
 yardTrees.forEach(([x,z],i)=>solid('yard tree-'+i,x,z,.68,.68));
 
