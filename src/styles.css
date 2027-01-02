@@ -1604,3 +1604,5 @@ body {
 .bramble-flight .farming-hud,.bramble-flight .game-home-button,.bramble-flight .daylight{visibility:hidden;pointer-events:none}
 .call-sampler{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.5rem 0}
 .call-sampler .garden-menu-button{min-width:0;min-height:40px;padding:.35rem;font-size:.92rem}
+
+#movement-joystick[hidden] { display: none !important; }

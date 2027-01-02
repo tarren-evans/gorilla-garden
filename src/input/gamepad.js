@@ -12,12 +12,12 @@ export function samplePad(pad,swap=false){
  const right=stick(pad.axes[2],pad.axes[3]);
  const dx=Number(down(15))-Number(down(14)),dy=Number(down(13))-Number(down(12));
  const move=dx||dy?stick(dx,dy):left;
- return {move:{x:move.x,y:-move.y,sprint:down(7)||down(10)||down(5)},right,
-  confirm:down(swap?1:0),back:down(swap?0:1),bag:down(2),map:down(3)||down(8),
-  camera:down(4),mix:down(6),home:down(9),center:down(11)};
+ return {move:{x:move.x,y:-move.y,sprint:down(10)},right,
+  confirm:down(swap?1:0),back:down(swap?0:1),bag:down(2),map:down(3),trigger:down(7),
+  camera:down(4),mix:down(9),home:down(8),center:down(11)};
 }
 function visibleControls(root){
- return [...root.querySelectorAll('button:enabled,input:enabled')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
+ return [...root.querySelectorAll('button:enabled,input:enabled,summary,a[href]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
 }
 function neighbor(list,active,x,y){
  if(!list.includes(active))return list[0];
@@ -33,10 +33,31 @@ function neighbor(list,active,x,y){
  }
  return best;
 }
-export function connectPad({navigation,book,farming,camera,overhead,locked,storage}){
+export function padLabels(id='',swap=false){
+ const ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(id);
+ const [bottom,right,bag,map,view,trigger,pause,home]=ps?
+  ['✕','○','□','△','L1','R2','Options','Share/Create']:['A','B','X','Y','LB','RT','Start','Select/View'];
+ return {use:swap?right:bottom,back:swap?bottom:right,bag,map,view,trigger,pause,home};
+}
+export function connectPad({touch,navigation,book,farming,camera,overhead,locked,storage}){
  const idle={x:0,y:0};
+ let sprinting=false;
  let move=idle,previous={},index=-1,last=0,repeat=0,held='',focused=null,oldRoot=null;
- let swap=false;
+ let swap=false,invert=false,active=false,native=null,labels,guide,backRequested=false;
+ const taps=new Set();
+ // Android sends standard button positions and normalized axes, even when
+ // WebView does not expose the integrated controller via getGamepads.
+ window.addEventListener('garden-native',({detail:d})=>{
+  if(!d){native=null;taps.clear();reset();return;}
+  if(d.back){backRequested=true;return;}
+  if(!native)native={index:-2,id:d.ps?'PlayStation · Android':'Android',connected:true,buttons:Array.from({length:17},()=>({pressed:false})),axes:[0,0,0,0]};
+  if(d.axes)native.axes=d.axes;
+  if(d.button!=null){
+   if(d.down&&!native.buttons[d.button].pressed)taps.add(d.button);
+   native.buttons[d.button].pressed=d.down;
+  }
+ });
+ try{invert=storage?.getItem('gg-invert')==='yes';}catch{}
  try{swap=storage?.getItem('gg-swap')==='yes';}catch{}
  const q=s=>document.querySelector(s);
  function focus(b){
@@ -47,37 +68,80 @@ export function connectPad({navigation,book,farming,camera,overhead,locked,stora
   b.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  function reset(){
-  move=idle;index=-1;previous={};held='';focus(null);oldRoot=null;
+  sprinting=false;move=idle;index=-1;previous={};held='';release();oldRoot=null;guide=null;backRequested=false;
  }
  window.addEventListener('blur',reset);
- window.addEventListener('pointerdown',()=>focus(null),true);
+ function release(){
+  active=false;focus(null);delete document.body.dataset.interact;
+ }
+ window.addEventListener('pointerdown',release,true);
+ window.addEventListener('keydown',release,true);
+ function describe(pad){
+  labels=padLabels(pad?.id,swap);
+  const {use,back,bag,map,view,trigger,pause,home}=labels;
+  if(active){
+   document.body.dataset.interact=use;
+   document.body.style.setProperty('--pad-use',JSON.stringify(use+' / '+trigger));
+  }
+  guide=document.getElementById('swap-pad');
+  if(!guide)return;
+  q('[data-pad-status]').textContent=pad?'Connected · '+pad.id.slice(0,56):'Press a controller button to connect. On RG556, try Xbox mode.';
+  q('[data-pad-guide]').textContent=use+' choose · '+use+' or '+trigger+' interact · '+back+' back · '+bag+' bag · '+map+' map · click L3 while moving to sprint · '+view+' view · '+pause+' pause/settings · '+home+' home. Left stick or D-pad moves. Right stick looks, pans or scrolls. Press it to recenter.';
+  q('#swap-pad').textContent='Swap '+use+' and '+back;
+  q('#invert-pad').textContent='Invert look · '+(invert?'On':'Off');
+ }
  document.addEventListener('click',e=>{
-  if(!e.target.closest('#swap-pad'))return;
-  swap=!swap;try{storage?.setItem('gg-swap',swap?'yes':'no');}catch{}
-  q('#swap-pad').textContent=swap?'Use bottom button to confirm':'Use right button to confirm';
+  if(e.target.closest('#swap-pad')){
+   swap=!swap;try{storage?.setItem('gg-swap',swap?'yes':'no');}catch{}
+  }else if(e.target.closest('#invert-pad')){
+   invert=!invert;try{storage?.setItem('gg-invert',invert?'yes':'no');}catch{}
+  }else return;
+  guide=undefined;
  });
  function poll(now){
   requestAnimationFrame(poll);
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(document.hidden||!document.hasFocus()){if(index!==-1)reset();return;}
-  let pads;
-  try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{reset();return;}
-  const pad=pads.find(p=>p.buttons.some(b=>b.pressed))??pads.find(p=>p.index===index)??pads[0];
-  if(!pad){if(index!==-1)reset();return;}
-  const sample=samplePad(pad,swap);
-  if(index!==pad.index){reset();index=pad.index;previous=sample;}
+  let pads=[];
+  try{pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{}
+  if(native)pads=[native];
+  const pad=pads.find(p=>p.buttons.some(b=>b.pressed)||p.axes.slice(0,4).some(a=>Math.abs(a)>.24))??pads.find(p=>p.index===index)??pads[0];
+  touch.setControllerPresent(!!pad);
+  if(!pad&&!backRequested){
+   if(index!==-1)reset();
+   if(guide!==document.getElementById('swap-pad'))describe(null);
+   return;
+  }
+  const raw=pad??{index:-1,id:'Android',buttons:[],axes:[]};
+  const sample=samplePad(taps.size?{axes:raw.axes,buttons:raw.buttons.map((b,i)=>taps.has(i)?{pressed:true}:b)}:raw,swap);
+  taps.clear();
+  if(backRequested){sample.back=true;backRequested=false;}
+  if(index!==raw.index){reset();index=raw.index;previous=native?{}:sample;guide=undefined;}
+  const engaged=sample.move.x||sample.move.y||sample.right.x||sample.right.y||Object.values(sample).includes(true);
+  const starting=!active&&engaged;
+  if(starting){active=true;window.dispatchEvent(new Event('garden-pad-active'));}
+  if(starting||!labels||guide!==document.getElementById('swap-pad'))describe(pad);
   const edge=k=>sample[k]&&!previous[k];
   const root=q('dialog[open]')??(!navigation.isPlaying()?q('#garden-menu'):null);
-  if(root!==oldRoot){focus(null);held='';oldRoot=root;}
+  if(root!==oldRoot){focus(null);oldRoot=root;}
+  if(active&&root&&(!focused||!root.contains(focused)||focused.disabled)){
+   const list=visibleControls(root);
+   // Keep the same product or tab selected after a redraw.
+   const match=focused&&list.find(b=>(b.dataset.action!=='confirm-new'&&b.outerHTML===focused.outerHTML)||
+    (b.dataset.item&&b.dataset.item===focused.dataset.item&&b.dataset.q===focused.dataset.q));
+   focus(match??list.find(b=>b.dataset.action!=='confirm-new')??null);
+  }
   move=idle;
   if(root){
+   sprinting=false;
    const {x,y}=sample.move;
    const dir=Math.max(Math.abs(x),Math.abs(y))<.45?'':Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'up':'down';
    const scroll=root.querySelector('.market-scroll,.bag-grid,.garden-panel')??root;
    if(Math.abs(sample.right.y)>.1)scroll.scrollTop+=dt*420*sample.right.y;
-   if(edge('back')||edge('home')||edge('mix')&&root.matches('.quick-audio')){
+   if(edge('back')||edge('home')||edge('bag')&&root.matches('.garden-bag')||edge('map')&&root.matches('.field-book')||edge('mix')&&root.matches('.quick-audio')){
     if(root.matches('dialog')){
      if(root.classList.contains('first-walk'))root.querySelector('button').click();
+     else if(root.classList.contains('quick-audio'))navigation.closeMix();
      else if(root.classList.contains('garden-market'))farming.closeShop();
      else root.close();
     }else root.querySelector('[data-action=home]')?.click();
@@ -102,18 +166,23 @@ export function connectPad({navigation,book,farming,camera,overhead,locked,stora
    }
    held=dir;
   }else if(!locked()){
-   move=sample.move;
-   if(edge('mix'))q('#game-audio-button')?.click();
+   // One stick click starts a run. Returning to neutral ends it.
+   sprinting=!!(sample.move.x||sample.move.y)&&(sprinting||sample.move.sprint);
+   move={...sample.move,sprint:sprinting};
+   if(edge('back')||edge('mix'))q('#game-audio-button')?.click();
    else if(edge('home'))q('#game-home-button')?.click();
    else if(edge('bag'))q('.bag-toggle:not(.map-key)')?.click();
    else if(edge('map'))book.open();
    else if(edge('camera'))camera.toggle();
    else if(edge('center'))overhead.recenter();
-   else if(edge('confirm'))farming.interact();
-   if(sample.right.x||sample.right.y)camera.turn(sample.right,dt);
-  }
+   else if(edge('confirm')||edge('trigger'))farming.interact();
+   if(sample.right.x||sample.right.y){
+    overhead.panStick(sample.right,dt);
+    camera.turn({x:sample.right.x,y:invert?-sample.right.y:sample.right.y},dt);
+   }
+  }else sprinting=false;
   previous=sample;
  }
- if(navigator.getGamepads)requestAnimationFrame(poll);
+ requestAnimationFrame(poll);
  return {direction:()=>move};
 }

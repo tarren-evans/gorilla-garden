@@ -331,6 +331,14 @@ export function createOverheadControls({
     return Object.freeze({
         clear,
         update,
+        panStick(stick, dt) {
+            if (!isOverhead()) return;
+            const rect = viewport.getBoundingClientRect();
+            const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+            const step = rect.height * dt * .65;
+            pan(x, y, x - stick.x * step, y - stick.y * step);
+            applyFocus();
+        },
         recenter,
         getZoom: () => zoom,
         isManual: () => manual

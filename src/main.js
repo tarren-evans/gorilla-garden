@@ -249,7 +249,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.14 // BRAMBLE NIGHTS
+            v0.0.15-controller // CONTROLLER PLAYTEST
         </div>
 
         <button
@@ -863,7 +863,7 @@ function initialize() {
         }
     });
 
-    const pad=connectPad({navigation,book,farming,camera:cameraSystem,overhead:overheadControls,
+    const pad=connectPad({touch,navigation,book,farming,camera:cameraSystem,overhead:overheadControls,
         storage:slots.storage,locked:()=>chase.toss.active||welcome.active||book.actions3D.active||farming.harvest?.active});
     if (developerMode) {
         const badge = document.createElement('div');

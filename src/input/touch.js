@@ -167,6 +167,11 @@ export function createTouchInput(root) {
     });
 
     return {
+        setControllerPresent(present) {
+            if (base.hidden === present) return;
+            if (present) clear();
+            base.hidden = present;
+        },
         getDirection() {
             return direction;
         },

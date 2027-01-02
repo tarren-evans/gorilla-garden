@@ -35,3 +35,8 @@
 }
 
 .home-scene .farming-interaction,.home-scene .farming-inventory,.home-scene .farming-mission{visibility:hidden}
+
+[data-pad-status]{color:#ffe18d!important;font-weight:bold}
+#swap-pad,#invert-pad{width:auto;font-size:14px;margin:8px 6px 0 0;padding:8px 12px;min-height:38px}
+body[data-interact] #farm-action:enabled::before{content:var(--pad-use);margin-right:.35em;background:#284e31;color:white;border-radius:1em;padding:.12em .4em;font-size:.8em}
+.gamepad-focus{scroll-margin:14px}

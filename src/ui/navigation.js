@@ -139,20 +139,23 @@ export function createGameNavigation({
     app.append(gear,mix);
     gear.onclick = () => {
         if (!state.isPlaying() || app.querySelector('dialog[open]') || app.classList.contains('farm-shop-open')) return;
-        mix.innerHTML = '<h2 id="audio-title">Farm settings</h2>'+audio.settings(true)+lighting.settings()+
+        mix.innerHTML = '<h2 id="audio-title">Paused · Farm settings</h2>'+audio.settings(true)+lighting.settings()+
+            '<div class="garden-setting-row"><div>'+controllerPanel()+'</div></div>'+
             '<button class="garden-menu-button" type="button">Back to game</button>';
-        mix.querySelector(':scope > button').onclick = () => mix.close();
+        mix.querySelector(':scope > button').onclick = closeMix;
         onMix(true);
         mix.showModal();
     };
-    mix.onclose = () => {
-        if (mix.open) return;
+    function closeMix(){
+        if (mix.open) mix.close();
+        if (!mix.childElementCount) return;
         mix.replaceChildren();
         onMix(false);
-    };
+    }
+    mix.onclose = () => { if(!mix.open) closeMix(); };
     window.addEventListener('keydown',event=>{
         if (event.code!=='KeyM'||event.repeat||event.ctrlKey||event.metaKey||event.altKey) return;
-        if (mix.open) mix.close();
+        if (mix.open) closeMix();
         else if (!gear.hidden) gear.click();
     });
 
@@ -218,7 +221,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.14 // BRAMBLE NIGHTS
+                        v0.0.15-controller // CONTROLLER PLAYTEST
                     </div>
                 </div>
             </div>
@@ -273,6 +276,13 @@ export function createGameNavigation({
         );
     }
 
+    function controllerPanel() {
+        return '<strong>Controller</strong><small data-pad-status>Press a controller button to connect. On RG556, try Xbox mode.</small>'+
+            '<small data-pad-guide>Left stick moves. Right stick looks around. Click the left stick while moving to sprint. RT / R2 interacts. Start pauses. Select goes home.</small>'+
+            '<button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>'+
+            '<button type="button" class="garden-menu-button secondary" id="invert-pad">Invert look</button>';
+    }
+
     function renderSettings() {
         return panel(
             'Settings',
@@ -282,9 +292,7 @@ export function createGameNavigation({
                 ${audio?.settings()??''}
                 <div class="garden-setting-row">
                     <div>
-                        <strong>Controller</strong>
-                        <small>Left stick or D-pad to move. Right stick to look or scroll. A / Cross to choose, B / Circle to go back. X / Square opens Bag. Y / Triangle opens Map. LB / L1 switches view. RT / R2 sprints. LT / L2 opens farm settings. Start goes home.</small>
-                        <button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>
+                        ${controllerPanel()}
                     </div>
                 </div>
                 <div class="garden-setting-row">
@@ -507,6 +515,7 @@ export function createGameNavigation({
         navigate,
         isPlaying: state.isPlaying,
         mixing: () => mix.open,
+        closeMix,
         getScreen: state.getScreen,
         hasStarted: state.hasStarted
     });

@@ -163,7 +163,7 @@ export function soundscape(storage,world,weather){
    playback();
   }catch{}
  }
- for(const event of ['pointerdown','keydown','touchend'])window.addEventListener(event,unlock,{passive:true});
+ for(const event of ['pointerdown','keydown','touchend','garden-pad-active'])window.addEventListener(event,unlock,{passive:true});
  function voice(type,start,end,duration,level,delay=0){
   if(!ctx||!bus||ctx.state!=='running'||!volume.effects||document.hidden)return;
   const t=ctx.currentTime+delay,amp=ctx.createGain(),hiss=type==='noise';
