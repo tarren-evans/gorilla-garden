@@ -1,3 +1,4 @@
+import {fishModel} from './fish-model.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {headY,headDistance,nearRiverZ,nearRiverY,nearRiverDistance,springX,outletX} from './countryside-water-layout.js';
@@ -186,9 +187,9 @@ export function dressRiver(parent,terrain,river){
  pose.rotation.x=-Math.PI/2;
  const leap=salmon(parent);
  let time=0;
- return function updateRiver(dt,p,sound){
+ return function updateRiver(dt,p,sound,sheltered){
   if(!Number.isFinite(dt)||dt<=0)return;
-  time+=dt;glints.visible=true;leap(time,p,sound);
+  time+=dt;glints.visible=true;leap(time,p,sound,sheltered);
   feeder.offset.set(-(time*.105%1),-(time*.099%1));
   current.offset.x=-(time*.155%1);
   waterfall.offset.x=time*.68%1;
@@ -205,33 +206,7 @@ export function dressRiver(parent,terrain,river){
 }
 
 export function makeSalmon(){
- const body=new T.Group();
- body.name='Leaping salmon';
- const shape=new T.IcosahedronGeometry(1,1);
- function oval(color,x,y,z,w,h,d){
-  const mesh=new T.Mesh(shape,getFishMaterial(color));
-  mesh.scale.set(w,h,d);mesh.position.set(x,y,z);body.add(mesh);
-  return mesh;
- }
- const paints=new Map();
- function getFishMaterial(color){
-  if(!paints.has(color))paints.set(color,new T.MeshLambertMaterial({color}));
-  return paints.get(color);
- }
- oval(0xef7255,0,0,0,.55,.17,.123);
- oval(0x466569,0,.083,0,.49,.115,.105);
- oval(0xffdbb1,0,-.087,0,.44,.098,.099);
- oval(0x53756c,-.39,.014,0,.195,.145,.13);
- for(const side of [-1,1]){
-  oval(0x161e26,-.45,.045,.112*side,.037,.037,.023);
-  oval(0xad493a,.03,-.071,.128*side,.128,.045,.038).rotation.z=-.5;
- }
- const tail=new T.Group();tail.name='Tail';tail.position.x=.45;body.add(tail);
- for(const side of [-1,1]){
-  const fin=oval(0x823e3c,.158,.079*side,0,.2,.066,.033);
-  fin.rotation.z=.55*side;tail.add(fin);
- }
- return body;
+ const fish=fishModel(0);fish.name='Leaping salmon';return fish;
 }
 function salmon(parent){
  const body=makeSalmon();
@@ -243,8 +218,9 @@ function salmon(parent){
   fish.visible=splash.visible=false;parent.add(fish,splash);
   return {x,fish,splash,phase: i===0?.15:i*3.3};
  });
- return (time,p,sound)=>{
+ return (time,p,sound,sheltered)=>{
   for(const {x,fish,splash,phase} of sites){
+   if(sheltered){fish.visible=splash.visible=false;continue;}
    const t=((time+phase)%7.4)/1.14;
    fish.visible=t<1;
    if(p&&!splash.visible&&t>=1&&t<1.54){

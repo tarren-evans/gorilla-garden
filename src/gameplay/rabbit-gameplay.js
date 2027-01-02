@@ -1,3 +1,4 @@
+import {loseGrowth} from './crop-engine.js';
 import {createRabbitCare} from './rabbit-care.js';
 import {RABBIT_RESIDENTS,RABBIT_CARE} from '../data/rabbit-residents.js';
 import {rabbitFarmLayout} from '../world/rabbit-layout.js';
@@ -59,5 +60,8 @@ export function createRabbitGameplay({resources,isUnlocked,seedCapacity=99}){
   if(open())for(const p of plots.values())if(waterCrop(p,1))n++;
   return n;
  }
- return Object.freeze({rain,care,complete,plant,water,harvest,advance,quote,sell,stock,snapshot,restore,getResidents:careEngine.getResidents,getPlot:id=>bed(id)?{id,...bed(id)}:null,interact:id=>interactWithCrop(bed(id)?{id,...bed(id)}:null,{plant,water,harvest})});
+ return Object.freeze({rain,care,complete,plant,water,harvest,advance,quote,sell,stock,snapshot,restore,getResidents:careEngine.getResidents,scorch(id){
+  const p=bed(id);if(!loseGrowth(p))return false;
+  p.stage='empty';resources.seeds=Math.min(seedCapacity,resources.seeds+1);return true;
+ }, getPlot:id=>bed(id)?{id,...bed(id)}:null,interact:id=>interactWithCrop(bed(id)?{id,...bed(id)}:null,{plant,water,harvest})});
 }

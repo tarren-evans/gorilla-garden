@@ -114,7 +114,9 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     const fence=new THREE.Group();
     const capGeometry=new THREE.CylinderGeometry(.214,FENCE_POST.capWidth/Math.SQRT2,.16,4,1,false,Math.PI/4);
     const cut=getGardenMaterial(0xf0be7e,'endgrain');
+    garden.userData.posts=[];
     function post(x, z) {
+        garden.userData.posts.push([x,z]);
         box(
             FENCE_POST.width, 1.45, FENCE_POST.width,
             materials.wood,

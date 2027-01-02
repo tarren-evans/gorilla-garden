@@ -6,7 +6,7 @@ import {getSurfaceTexture} from './materials.js';
 // A single textured turf surface. Bake contact shade once when the farm opens.
 const turf=new THREE.MeshLambertMaterial({map:getSurfaceTexture('grass'),vertexColors:true});
 const leaves=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-const blades=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+const blades=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const meadowColors=[0x92cc58,0x88cb5b,0x83c960,0x95c957,0xa6ca57,0x91c95d,0x72c277,0x92cd65,
     0x88c95d,0x9bc45b,0x8dcc64,0x95cb5f,0x6fc868,0x5bb765,0x72c766];
 const flowers=[0xffdb58,0xfff6ce,0xe988bd,0xffb5ba,0xff9737,0xffd44b,0xb7aeff,0xff96b8,

@@ -1,3 +1,4 @@
+import {loseGrowth} from './crop-engine.js';
 import {supplyPrice} from './market-price.js';
 import {createJefeFacts} from './jefe-facts.js';
 import {task,nextTasks,describeQuest,questIcon,journal} from '../ui/quest-guide.js';
@@ -702,6 +703,38 @@ export function createFarmingState(
         }, plot => { plot.rarity = null; });
     }
 
+    const adapters={'berry-plot':berryGameplay,'orchard-plot':orchardGameplay,'pumpkin-plot':pumpkinGameplay,'tropical-plot':tropicalGameplay,'rabbit-plot':rabbitGameplay};
+    function annual(t){return t.type==='plot'?plots.get(t.id):t.type==='vegetable-plot'?vegetableBeds.get(t.id):null;}
+    function atRisk(t){
+        const bed=annual(t)??adapters[t.type]?.getPlot(t.id);
+        return ['sprout','growing','mature'].includes(bed?.stage);
+    }
+    function hasCrop(t){
+        const bed=annual(t)??adapters[t.type]?.getPlot(t.id);
+        return !!bed&&bed.stage!=='empty';
+    }
+    function replant(t){
+        if(t.type==='plot')return plant(t.id);
+        if(t.type==='vegetable-plot')return plantVegetable(t.id);
+        const adapter=adapters[t.type];
+        // Renewables keep their rootstock while the uprooted plant is out of the bed.
+        return adapter?.getPlot(t.id)?.stage==='planted'||adapter?.plant(t.id);
+    }
+    function scorch(t){
+        if(adapters[t.type])return adapters[t.type].scorch(t.id);
+        const bed=annual(t);
+        if(!loseGrowth(bed))return false;
+        bed.stage='empty';
+        if(t.type==='plot'){
+            bed.rarity=null;
+            seeds=Math.min(seeds+1,FARMING_SETTINGS.seedCapacity);
+        }else{
+            const v=vegetables[bed.crop];
+            v.seeds=Math.min(v.seeds+1,FARMING_SETTINGS.seedCapacity);
+        }
+        return true;
+    }
+
     function depositCarrots() {
         const amount = carrots;
 
@@ -729,16 +762,16 @@ export function createFarmingState(
         addSplash(){water=Math.min(FARMING_SETTINGS.waterCapacity,water+1);},
         refillWater,
         plant,
-        rain(){
+        rain(skip=()=>false){
             let count=0;
             for(const beds of [plots,vegetableBeds])for(const plot of beds.values())if(waterCrop(plot,1))count++;
-            for(const farm of [berryGameplay,orchardGameplay,pumpkinGameplay,tropicalGameplay,rabbitGameplay])count+=farm.rain();
+            for(const [type,farm] of Object.entries(adapters))count+=farm.rain(id=>skip({type,id}));
             return count;
         },
         waterPlot,
         update,
         harvest,
-        depositCarrots,
+        atRisk,hasCrop,scorch,replant,depositCarrots,
         developerTick,
         berryGameplay, enableBerryPreview, berryStock, berryEconomy, berryCounts,
         orchardGameplay, orchardStock, orchardCounts,
@@ -782,6 +815,7 @@ export function findInteraction(targets, x, z) {
 }
 
 export function createFarmingSystem({
+    chase,
     getView=()=>null,
     getBook=()=>null,weather=null,
     cue=()=>{},
@@ -1118,6 +1152,7 @@ export function createFarmingSystem({
         messageRemaining = 3;
     }
 
+    chase?.bindCrops?.(state,targets,onProgressChange);
     const nextFact=createJefeFacts();
     const merchant={type:'jefe'};
     function currentTarget() {
@@ -1127,13 +1162,14 @@ export function createFarmingSystem({
         if(world.isAtHome?.()||world.dogs?.waiting?.(world.dogs.nearest()))return null;
         // Birds roam: use their current positions, not their initial site coordinates.
         // Station actions take priority if a bird wanders near a service counter.
-        if(trail){
+        if(trail&&!world.sheltered){
             const ids=nextTasks(state.finale,state.snapshot().water);
             const active=ids.filter(id=>id!=='wait').map(id=>trail.target(id));
             const near=findInteraction(active,player.position.x,player.position.z);
             if(near)return near;
         }
         const staticTarget=findInteraction(targets,player.position.x,player.position.z);
+        if(world.sheltered)return staticTarget??(world.jefe?.nearby()?merchant:null);
         if(staticTarget?.type.startsWith('pig-'))return pigActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('dairy-'))return dairyActive()?staticTarget:null;
         if(staticTarget?.type.startsWith('horse-'))return horseActive()?staticTarget:null;
@@ -1171,13 +1207,18 @@ export function createFarmingSystem({
     const walkHint=globalThis.matchMedia?.('(any-pointer: coarse)').matches
         ? 'Drag the joystick to walk.' : 'Use the arrow keys or WASD to walk.';
     function lookingForRue(){
-        return world.dogs?.waiting?.('Rue') && (world.isAtHome?.() ||
+        return !world.sheltered&&world.dogs?.waiting?.('Rue') && (world.isAtHome?.() ||
             (world.getCurrentFarm()?.id===1 && player.position.z < -7));
     }
     function seedHint(count){
         return count?'Seeds in bag: '+count:'Get seeds from Jefe or the General Store.';
     }
+    const resting=t=>world.sheltered&&t&&(/-(care|feeder|shelter|hutch|nests)$/.test(t.type)||t.type==='finale-friend');
     function describe(target) {
+        if(resting(target))return {label:'Sleeping',hint:'Everyone is safe. Come back in the morning!',enabled:false};
+        if(!target&&world.sheltered&&!world.homestead?.userData.house?.inside(player.position))return {label:'Explore',hint:'Animals are tucked in. Head inside to sleep!',enabled:false};
+        if(chase?.burning?.(target))return {label:'Put out fire',hint:'One splash saves this farm!',enabled:true};
+        if(chase?.blocked(target))return {label:'Replant',hint:'Plant again to fix this bed.',enabled:true};
         if(target?.type==="book")return target;
         if(target?.type==="play")return world.playground.describe();
         if(target===merchant)return {label:'Talk to Jefe',hint:'Farm facts and cheaper supplies!',enabled:true};
@@ -1645,7 +1686,7 @@ export function createFarmingSystem({
             const f=state.finale,here=world.getCurrentFarm()?.id===15;
             finalFarm.sync(f);
             const q=describeQuest(f,inventory.water,world);
-            const guide=q&&!world.isAtHome?.()&&(here||f.met||!developer);
+            const guide=q&&!world.sheltered&&!world.isAtHome?.()&&(here||f.met||!developer);
             const angle=trail.update(guide?q.ids:[],player.position,getView());
             compass.hidden=angle===null;
             if(angle!==null)compass.style.transform='rotate('+angle+'rad)';
@@ -1671,6 +1712,10 @@ export function createFarmingSystem({
             setText(missionProgress,'Coins: '+inventory.coins);
             compass.hidden=true;
             questPicture.hidden=true;
+        }
+        if(world.sheltered&&(world.isAtHome?.()||current?.id>=6&&current.id<=12||current?.id===15)){
+            setText(missionDescription,'The animals are safe for the night.');
+            setText(missionProgress,'Come back in the morning!');
         }
         if(lookingForRue()){
             setText(missionTitle,'Find little Rue');
@@ -1714,6 +1759,16 @@ export function createFarmingSystem({
         ) return false;
 
         const target = currentTarget();
+        if(resting(target))return false;
+        if(chase?.burning?.(target)){
+            chase.douse(target);playWaterEffect(target);cue('water');
+            notify('Fire out! This farm is safe.');refresh();onProgressChange();return true;
+        }
+        if(chase?.blocked(target)){
+            if(!chase.replant(target)){notify('Get seeds at the General Store.');return false;}
+            effects.plant(target.x-farm.tile.x,target.z-farm.tile.z);
+            notify('Replanted! Add water to grow.');refresh();onProgressChange();return true;
+        }
         if(target?.type==="book")return target.station?getBook().use(target.station,notify):getBook().open(target.page);
         if(target?.type==="play")return world.playground.act();
         const mode=marketKind(target);
@@ -1899,6 +1954,7 @@ export function createFarmingSystem({
                 const before=getLegacyCollectionCounts(state.exportSave());
                 const action=state.rabbitGameplay.interact(target.id);
                 if(!action)return false;
+                chase?.worked?.();
                 const x=target.x-farm.tile.x,z=target.z-farm.tile.z;
                 if(action==='plant'){effects.plant(x,z);notify('Carrot planted!');}
                 if(action==='water'){playWaterEffect(target);notify('Your carrot is growing!');}
@@ -1965,6 +2021,7 @@ export function createFarmingSystem({
                 const bed=state.pumpkinGameplay.getPlot(target.id),crop=PUMPKIN_CROP_DEFINITIONS[bed.cropType];
                 const before=state.pumpkinStock(crop.id).harvested,action=state.pumpkinGameplay.interact(target.id);
                 if(!action)return false;
+                chase?.worked?.();
                 if(action==='water')playWaterEffect(target);
                 if(action==='harvest'){
                     const quantity=state.pumpkinStock(crop.id).harvested-before;
@@ -1983,6 +2040,7 @@ export function createFarmingSystem({
                 const bed=state.tropicalGameplay.getPlot(target.id),crop=TROPICAL_CROP_DEFINITIONS[bed.cropType];
                 const before=state.tropicalStock(crop.id).harvested,action=persistChange(()=>state.tropicalGameplay.interact(target.id));
                 if(!action)return false;
+                chase?.worked?.();
                 if(action==='water')playWaterEffect(target);
                 if(action==='harvest'){
                     const quantity=state.tropicalStock(crop.id).harvested-before;
@@ -2003,6 +2061,7 @@ export function createFarmingSystem({
                 const before=state.orchardStock(crop.id).harvested;
                 const action=state.orchardGameplay.interact(target.id);
                 if (!action) return false;
+                chase?.worked?.();
                 if (action==='water') playWaterEffect(target);
                 if (action==='harvest') {
                     const quantity=state.orchardStock(crop.id).harvested-before;
@@ -2021,6 +2080,7 @@ export function createFarmingSystem({
                 const before=state.berryStock(crop.id).harvested;
                 const action=state.berryGameplay.interact(target.id);
                 if (!action) return false;
+                chase?.worked?.();
                 if (action === 'water') playWaterEffect(target);
                 if (action === 'harvest') {
                     const quantity=state.berryStock(crop.id).harvested-before;
@@ -2047,6 +2107,7 @@ export function createFarmingSystem({
                 harvest: vegetable ? state.harvestVegetable : state.harvest
             });
             if (!action) return false;
+            chase?.worked?.();
             const x = target.x - farm.tile.x, z = target.z - farm.tile.z;
             const completed = !before.missionComplete && state.snapshot().missionComplete;
             if (action === 'plant') effects.plant(x, z);
@@ -2141,7 +2202,7 @@ export function createFarmingSystem({
         if(!weather?.raining)rainTimer=0;
         else if((rainTimer-=elapsed)<=0){
             rainTimer=1;
-            if(state.rain()){
+            if(state.rain(chase?.blocked)){
                 notify('Rain gave your plants a drink!');
                 onProgressChange();
             }

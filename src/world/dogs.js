@@ -51,7 +51,7 @@ export function createDogs(parent,player,nav,loaded=()=>true){
   const name=Object.keys(locations).find(waiting);
   return name?'Find '+name+' by '+locations[name][3]+'!':'All five friends found!';
  }
- let companion=null,trail=[];
+ let companion=null,trail=[],sheltered=false;
  const dogs=family.map((spec,i)=>{
   const d={...makeDog(parent,spec),spec,elapsed:i*1.5,clock:i*1.5,wait:2+i*.8,mode:'yard',
    home:{x:homeX+spec.x,z:homeZ+spec.z,range:.85}};
@@ -75,6 +75,7 @@ export function createDogs(parent,player,nav,loaded=()=>true){
   d.mode='walk';companion=d;settleBeside(d);
  }
  function nearest(){
+  if(sheltered)return;
   const p=player.position;
   let best=null,range=2.35;
   for(const d of dogs){
@@ -105,6 +106,7 @@ export function createDogs(parent,player,nav,loaded=()=>true){
   return path;
  }
  function toggle(name){
+  if(sheltered)return;
   const next=dogs.find(d=>d.spec.name===name);
   if(!next||waiting(name)||next.mode==='return')return;
   if(companion){
@@ -128,7 +130,27 @@ export function createDogs(parent,player,nav,loaded=()=>true){
   }
   return moved;
  }
- function update(delta,playerPos=player.position){
+ function update(delta,playerPos=player.position,clock=0){
+  const bedtime=clock>=211&&clock<334;
+  if(bedtime!==sheltered){
+   sheltered=bedtime;
+   love=0;heart.visible=false;
+   if(bedtime){
+    for(const d of dogs){
+     const returning=d.mode==='waiting';
+     d.wasWaiting=returning;
+     if(clock<218&&d.dog.visible){
+      d.path=recall(d);d.mode='return';d.index=0;d.roam=null;
+     }else d.mode='asleep';
+    }
+   }else{
+    for(const d of dogs){
+     d.mode=d.wasWaiting?'waiting':'yard';
+     place(d,d.wasWaiting?d.site:d.home);d.path=d.roam=null;
+    }
+    if(companion)restore(companion.spec.name);
+   }
+  }
   const dt=Math.min(.1,Math.max(0,delta||0));
   if(!dt)return;
   heart.visible=!!friend&&love>0;
@@ -140,6 +162,9 @@ export function createDogs(parent,player,nav,loaded=()=>true){
 
   for(const d of dogs){
    const p=d.dog.position,gap=distance(playerPos,p);
+   if(sheltered&&(clock>=218||d.mode==='asleep')){
+    d.dog.visible=false;continue;
+   }
    d.dog.visible=gap<46&&(d.mode!=='waiting'||loaded(d.site.id));
    if(d.mode==='waiting'&&!d.dog.visible)continue;
    if(!d.dog.visible&&d.mode==='yard')continue;
@@ -163,7 +188,7 @@ export function createDogs(parent,player,nav,loaded=()=>true){
    }else if(d.mode==='return'){
     // Look ahead only through walkable space. Spend the remaining frame
     // distance after a turn so closely spaced waypoints never cause stutter.
-    let budget=dt*3.85;
+    let budget=dt*(sheltered?6.2:3.85);
     while(budget>.0001&&d.index<d.path.length){
      while(d.index+1<d.path.length&&distance(p,d.path[d.index+1])<1.35&&clear(p,d.path[d.index+1]))d.index++;
      const goal=d.path[d.index];
@@ -176,8 +201,12 @@ export function createDogs(parent,player,nav,loaded=()=>true){
      }
     }
     if(d.index===d.path.length){
-     d.mode='yard';d.goal=null;d.wait=10;d.path=null;
+     d.mode=sheltered?'kennel':'yard';d.goal=null;d.wait=10;d.path=null;
     }
+   }else if(sheltered){
+    const door={x:homeX+Math.sign(d.spec.x)*7.2,z:homeZ+2};
+    moved=step(d,door,4,dt);
+    if(distance(p,door)<.15){d.mode='asleep';d.dog.visible=false;continue;}
    }else if(d.spec.rests){
     d.dog.rotation.y+=Math.atan2(Math.sin(-d.dog.rotation.y),Math.cos(d.dog.rotation.y))*(1-Math.exp(-dt*5));
    }else if(gap<2.35||d.mode==='waiting'){
@@ -209,5 +238,5 @@ export function createDogs(parent,player,nav,loaded=()=>true){
    }
   }
  }
- return {showLove,locations:()=>dogs.filter(d=>d.mode!=='waiting'||loaded(d.site.id)).map(d=>({name:d.spec.name,...point(d.dog.position)})),update,nearest,toggle,restore,search,waiting,discover,hint,get friends(){return found?[...found]:undefined;},get walking(){return companion?.spec.name;}};
+ return {showLove,get sheltered(){return sheltered;},locations:()=>sheltered?[]:dogs.filter(d=>d.mode!=='waiting'||loaded(d.site.id)).map(d=>({name:d.spec.name,...point(d.dog.position)})),update,nearest,toggle,restore,search,waiting,discover,hint,get friends(){return found?[...found]:undefined;},get companion(){return companion?.spec.name;},get walking(){return sheltered?undefined:companion?.spec.name;}};
 }

@@ -4,7 +4,7 @@ import {soundscape} from '../src/gameplay/soundscape.js';
 const sources=[],tones=[],events={};
 const param=()=>({
  setTargetAtTime(value){this.target=value;},
- setValueAtTime(){},exponentialRampToValueAtTime(){}
+ setValueAtTime(value){this.startValue=value;},exponentialRampToValueAtTime(){}
 });
 const node=()=>({
  connect(next){this.next=next;},frequency:param(),Q:param(),gain:param(),
@@ -62,13 +62,15 @@ assert.equal(sources.length,4);
 weather.rainLevel=0;
 events.input({target:{dataset:{mix:'effects'},value:'55'}});
 const walk=()=>{for(let i=0;i<4;i++){position.x+=.28;sound.update(.05);}};
-const count=tones.length;
+// Random bird calls can overlap a step. Count only the wooden board's attack.
+const boardSounds=()=>tones.filter(osc=>osc.frequency.startValue===178).length;
+const count=boardSounds();
 walk();
 assert.equal(sources.length,5);
-assert.equal(tones.length,count,'No kick under grass steps');
+assert.equal(boardSounds(),count,'No kick under grass steps');
 position.x=5.4;position.z=-19;sound.update(.05);
 walk();
-assert.equal(tones.length,count+1,'Soft board sound at the bridge');
+assert.equal(boardSounds(),count+1,'Soft board sound at the bridge');
 events.input({target:{dataset:{mix:'steps'},value:'0'}});
 const total=sources.length;
 walk();
@@ -76,3 +78,13 @@ assert.equal(sources.length,total,'Footsteps mute separately');
 sound.cue('water');
 assert.equal(sources.length,total+1,'Other effects remain audible');
 console.log('PASS dry land, rain, river, splash, grass, boards and independent mute');
+const before=sources.length;
+sound.grunt();
+assert.ok(sources.length>before,'Missing WAV uses farm grunt');
+const after=sources.length;
+sound.grunt();
+assert.equal(sources.length,after,'No stacked grunts');
+events.input({target:{dataset:{mix:'effects'},value:'0'}});
+sound.grunt();
+assert.equal(sources.length,after);
+console.log('PASS Jefe grunt fallback and cooldown');

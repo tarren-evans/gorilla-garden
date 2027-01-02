@@ -1,3 +1,6 @@
+import {daylightMeter} from './ui/daylight.js';
+import {farmLighting} from './world/soft-light.js';
+import {nightChase} from './world/night-chase.js';
 import {soundscape} from './gameplay/soundscape.js';
 import {connectPad} from './input/gamepad.js';
 import {fishingCamera} from './player/fishing-camera.js';
@@ -246,7 +249,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.13 // HEARTH AND RIVER
+            v0.0.14 // BRAMBLE NIGHTS
         </div>
 
         <button
@@ -365,14 +368,17 @@ function initialize() {
     const notes=fieldNotes(savedAdventure?.notes);
     const weather=createWeather(scene,sky,sunlight,ambient,props.player,notes);
     const audio=soundscape(slots.storage,world,weather);
+    const lighting=farmLighting(scene,world,ambient,sunlight,slots.storage);
+    const dial=daylightMeter(app);
+    const chase=nightChase(app,world,notes,weather,lighting,audio);
     const harvestBanners = createHarvestBanners(app,()=>audio.enabled);
     let discoveryTracker,book;
     const farming = createFarmingSystem({
-        getBook:()=>book,weather,cue:audio.cue,
+        chase,getBook:()=>book,weather,cue:audio.cue,
         getView:()=>cameraSystem.getCamera(),
         app,
         world,
-        isPlaying: () => navigation?.isPlaying() === true && !welcome.active && !book?.active,
+        isPlaying: () => navigation?.isPlaying() === true && !navigation.mixing() && !chase.toss.active && !welcome.active && !book?.active,
 
         testVegetables: testExpansion,
         developer: developerMode,
@@ -442,7 +448,7 @@ function initialize() {
             player: {
                 x: (world.playground.origin??props.player.position).x,
                 z: (world.playground.origin??props.player.position).z,
-                dog: world.dogs.walking,
+                dog: world.dogs.companion,
                 friends: world.dogs.friends,
                 intro: welcome.active
             },
@@ -506,7 +512,7 @@ function initialize() {
         if (
             contextLost ||
             document.hidden ||
-            !navigation?.isPlaying()
+            (!navigation?.isPlaying() || navigation.mixing())
         ) {
             previousFrame = null;
             return;
@@ -520,6 +526,15 @@ function initialize() {
 
         previousFrame = timestamp;
 
+        if(chase.toss.active){
+            chase.update(Math.min(.1,delta),false);
+            if(chase.toss.active){
+                render();scheduleFrame();return;
+            }
+            app.classList.remove('bramble-flight');
+            suspendMovement();cameraSystem.recenterOnPlayer();
+            farming.refresh();
+        }
         if(welcome.active)welcome.update(delta);
         else if (book.active||farming.isShopOpen()||farming.harvest?.active||world.playground.riding) {
             playerController.stop();
@@ -534,10 +549,18 @@ function initialize() {
             );
         }
 
-        world.update(delta);
+        world.update(delta,weather.clock);
         sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
         sky.update(delta);
-        if(!welcome.active&&!book.active)weather.update(delta);
+        const paused=welcome.active||book.active||farming.isShopOpen()||farming.harvest?.active||!!app.querySelector('dialog[open]');
+        if(!paused)weather.update(delta,lighting.spooky);
+        dial.update(weather.clock,paused);
+        lighting.update(weather.clock,weather.rainLevel);
+        chase.update(Math.min(.1,delta),paused,cameraSystem.getCamera());
+        if(chase.toss.active){
+            app.classList.add('bramble-flight');
+            suspendMovement();render();scheduleFrame();return;
+        }
         playerAnimation.update(delta);
         if(reach>0&&!welcome.active&&!farming.harvest?.active){
             reach=Math.max(0,reach-delta);
@@ -640,6 +663,7 @@ function initialize() {
             sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
             world.homestead.userData.cutaway(props.player.position,cameraSystem.getCamera()===camera&&!welcome.active&&!book?.actions3D.active);
             if(book?.actions3D.active)return book.actions3D.render(renderer,scene,viewportWidth/viewportHeight);
+            if(chase.toss.active)return chase.toss.render(renderer,scene,sky,viewportWidth/viewportHeight);
             if(welcome.active)return welcome.render(renderer,scene,sky,viewportWidth/viewportHeight);
             if(farming.harvest?.active){
                 farming.harvest.render(renderer,scene,props.player,viewportWidth/viewportHeight);
@@ -776,6 +800,11 @@ function initialize() {
     book=createBook({app,world,weather,state:farming.state,notes,save:()=>testExpansion||saveAdventure(),stop:suspendMovement});
     navigation = createGameNavigation({
         audio,
+        lighting,
+        onMix(open){
+            if(open)pauseFrames();
+            else {suspendMovement();scheduleFrame();}
+        },
         farmerPicker: createFarmerPicker({app, world, renderer, storage: slots.storage, slots: developerMode||testExpansion?null:slots, temporaryMode: developerMode, redraw: render}),
         app,
         world,
@@ -806,7 +835,7 @@ function initialize() {
         },
 
         onLeaveGame() {
-            audio.play(false);
+            audio.play(false);chase.hide();dial.hide();app.classList.remove('bramble-flight');
             harvestBanners.clear();
             book.close();
             farming.closeShop();
@@ -835,7 +864,7 @@ function initialize() {
     });
 
     const pad=connectPad({navigation,book,farming,camera:cameraSystem,overhead:overheadControls,
-        storage:slots.storage,locked:()=>welcome.active||book.actions3D.active||farming.harvest?.active});
+        storage:slots.storage,locked:()=>chase.toss.active||welcome.active||book.actions3D.active||farming.harvest?.active});
     if (developerMode) {
         const badge = document.createElement('div');
         badge.textContent = 'DEV SANDBOX - no persistent progress';

@@ -2,7 +2,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three';
 import {bridgeX} from './homestead-layout.js';
 import {nearRiverY} from './countryside-water-layout.js';
-import {makeSalmon} from './river.js';
+import {fishModel} from './fish-model.js';
 import {getGardenMaterial} from './materials.js';
 
 const V=T.Vector3,up=new V(0,1,0),smooth=T.MathUtils.smoothstep;
@@ -80,16 +80,11 @@ export function createFishing(parent){
  const shaft=cylinder(net,grip,-1.68,0,0,.034,2.62,.05);
  shaft.rotation.z=-Math.PI/2;
  cylinder(net,brass,-.45,0,0,.046,.15).rotation.z=Math.PI/2;
- const salmon=makeSalmon();root.add(salmon);
- const tail=salmon.getObjectByName('Tail');
- const armor=new T.Group();armor.name='Sturgeon scutes';salmon.add(armor);armor.visible=false;
- mesh(armor,ball,0x607982,-.53,0,0).scale.set(.23,.089,.093);
- for(let i=0;i<8;i++){
-  const x=-.33+i*.102,y=Math.sqrt(1-(x/.53)**2);
-  for(const s of [-1,0,1])mesh(armor,new T.OctahedronGeometry(.042),0xd6d7bd,x,(s?.038:.19)*y,s*.115*y).scale.set(1.24,.82,.62);
- }
- for(const s of [-1,1])for(const i of [1,2])cylinder(armor,0xb6b292,-.56,-.105,s*i*.031,.007,.107);
-
+ const salmon=new T.Group();salmon.name='Leaping salmon';root.add(salmon);
+ const models=[0,1,2,3,4].map(id=>{
+  const fish=fishModel(id);salmon.add(fish);fish.visible=id===0;return fish;
+ });
+ let tail=models[0].getObjectByName('Tail');
  const lip=new V(-.58,0,0),from=new V(),to=new V(),hook=new V();
  const drops=Array.from({length:12},()=>mesh(root,ball,0xbbefff));
  const camera=new T.PerspectiveCamera(60,1,.045,115);
@@ -200,15 +195,10 @@ export function createFishing(parent){
   });
  }
  function dress({id,length}){
-  const [side,back,fin]=[[0xef7255,0x466569,0x823e3c],[0xffa5ae,0x448673,0x595c5c],[0x459fd1,0x234570,0xffc452],[0xffbc29,0xe68316,0xf45522],[0x819b9f,0x405563,0x4b6779]][id];
-  armor.visible=id===4;lip.x=id===4?-.75:-.58;
-  salmon.children[0].material.color.setHex(side);
-  salmon.children[1].material.color.setHex(back);
-  salmon.children[3].material.color.setHex(back);
-  tail.children[0].material.color.setHex(fin);
-  salmon.scale.setScalar(.7+.0045*length);
-  salmon.scale.y*=id===2?1.48:id===4?.8:1;
-  salmon.scale.x*=id===4?1.2:1;
+  models.forEach((m,i)=>{m.visible=i===id;});
+  tail=models[id].getObjectByName('Tail');
+  lip.set(id===4?-.75:-.58,id===3?-.044:id===4?.013:0,0);
+  salmon.scale.setScalar((.7+.0045*length)*(id===2?.78:1));
  }
  return {update,view,dress};
 }

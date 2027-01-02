@@ -1,3 +1,4 @@
+import {emberState} from '../gameplay/ember-watch.js';
 import {homeActions} from '../world/home-actions.js';
 import {breeds,perks,species,flowers,decor,costs,sturgeonDue,catchFish,growthBonus} from '../gameplay/field-notes.js';
 import {mapTrail} from '../world/map-trail.js';
@@ -28,7 +29,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
  const dress=()=>living.dress(notes,state.finale.earned);
  dress();
  const actions={
-  bed:['Sleep','Sleep until morning.'],
+  bed:['Sleep','Sleep to protect your crops.'],
   kitchen:['Bake treats','Make three dog treats.'],
   dresser:['Decorate','Choose decorations for your home.'],
   hearth:['Warm up','Rest beside the fireplace.'],
@@ -44,6 +45,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
   }
   const before=structuredClone(notes),snapshot=state.exportSave();
   if(id==='bed'){
+   notes.embers=emberState();
    state.update(360-notes.time);state.refillWater();
    notes.time=0;notes.day=Math.min(99999,notes.day+1);
   }else if(id==='kitchen'&&notes.treats<=6)notes.treats+=3;
@@ -65,7 +67,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
    const [label,hint]=actions[station],full=station==='kitchen'&&notes.treats>6;
    return {type:'book',station,label,hint:full?'Share treats with your dogs first.':hint,enabled:!full};
   }
-  if(state.finale.earned&&inGarden())return {type:'book',page:'Garden',label:'Grow flowers',hint:'Garden with your gorilla friend.',enabled:true};
+  if(!world.sheltered&&state.finale.earned&&inGarden())return {type:'book',page:'Garden',label:'Grow flowers',hint:'Garden with your gorilla friend.',enabled:true};
  }
  function map(){
   const dogPins=dogs.locations().map(d=>'<text x="'+(d.x+15)+'" y="'+(d.z+77)+'" font-size="7">🐾</text>').join('');
@@ -82,6 +84,7 @@ export function createBook({app,world,weather,state,notes,save,stop}){
    (trail.goal?btn('cancel','Stop trail to '+trail.goal.name):'');
  }
  function dogsPage(){
+  if(dogs.sheltered)return '<p>The dogs are tucked in for the night. '+(dogs.companion?dogs.companion+' will join you again in the morning!':'Visit them in the morning!')+'</p>';
   return '<p>Walk up to a dog or take one along. Pet and feed them to fill five hearts!</p>'+breeds.map((name,i)=>{
    const dog=dogs.locations().find(d=>d.name===name),known=!dogs.waiting(name);
    const near=known&&(dogs.walking===name||dogs.nearest()===name);

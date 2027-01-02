@@ -1,3 +1,4 @@
+import {shadeFarm} from './soft-light.js';
 import {dressMeadow} from './meadow.js';
 import {finishTimber} from './carpentry.js';
 import * as THREE from 'three';
@@ -98,7 +99,9 @@ export function addWalkways(farm){
  const field=sample(farm);
  const mesh=new THREE.Mesh(surface(field),gravel);
  finishTimber(farm.garden.group);
+
  dressMeadow(farm,(x,z)=>field[Math.round((z+edge)/step)*n+Math.round((x+edge)/step)]);
+ shadeFarm(farm,mesh);
  mesh.name='Farm '+farm.id+' walkways';
  mesh.userData.walkway=true;
  farm.garden.group.add(mesh);

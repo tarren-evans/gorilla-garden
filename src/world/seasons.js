@@ -14,7 +14,7 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
  for(let i=0;i<20;i++)wings.setColorAt(i,color.setHex(i>=10?0xfffce2:[0xf87331,0x49cdf6,0xffdc43,0xea79ad,0xb295ff][i>>1]));
  const noon=new T.Color(0xfff3d4),sunset=new T.Color(0xffad76),blue=new T.Color(0x9ebfea);
  let time=notes.time,rainLevel=0;
- function update(delta){
+ function update(delta,spooky=false){
   time+=Math.min(.1,delta);
   if(time>=360){time-=360;notes.day=Math.min(99999,notes.day+1);}
   notes.time=Math.floor(time);
@@ -24,7 +24,8 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
   sun.color.copy(noon).lerp(sunset,dusk).lerp(blue,night);
   sun.intensity=2.2-night*1.35-wet*.73;
   ambient.intensity=2-night*.62-wet*.15;
-  sky.tint(night,wet,dusk);
+  const gloom=spooky?T.MathUtils.smoothstep(time,211,213)*(1-T.MathUtils.smoothstep(time,333,345)):0;
+  sky.tint(night,wet,dusk,gloom,time);
   rain.visible=wet>.01;
   rainLevel=rain.visible?wet:0;
   const p=player.position;
@@ -40,7 +41,7 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
    rain.instanceMatrix.needsUpdate=true;
   }
   const x=30*Math.round(p.x/30),z=30*Math.round(p.z/30);
-  wings.visible=bees.visible=stripes.visible=wet<.1&&night<.7&&p.z>-12;
+  wings.visible=bees.visible=stripes.visible=wet<.1&&(time<211||time>=334)&&p.z>-12;
   if(!wings.visible)return;
   for(let i=0;i<10;i++){
    const a=i*2.4+time*.12,r=7+1.6*Math.sin(time*.83+i);
@@ -60,5 +61,5 @@ export function createWeather(scene,sky,sun,ambient,player,notes={day:1,time:0})
   }
   for(const m of [bees,stripes,wings])m.instanceMatrix.needsUpdate=true;
  }
- return {update,reset(){time=notes.time;update(0);},get nightfall(){return time>211&&time<334;},get rainLevel(){return rainLevel;},get raining(){return rain.visible;}};
+ return {update,reset(){time=notes.time;update(0);},get clock(){return time;},get nightfall(){return time>211&&time<334;},get rainLevel(){return rainLevel;},get raining(){return rain.visible;}};
 }

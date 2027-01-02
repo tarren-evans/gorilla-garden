@@ -28,6 +28,8 @@ export function dressGardener(avatar){
   const strap=part(avatar,'Strap',denim,'denim',s*.23,1.13,.26,.115,.55,.08);
   part(strap,'Brass button',0xffbd29,'enamel',0,.001,.053,.086,.083,.037);
   part(body,'Back strap',denim,'denim',s*.136,.04,-.244,.119,.65,.04).rotation.z=-s*.31;
+  // Cover the shoulder pivot even when the sleeve swings above the head.
+  part(body,'Shoulder cap',shirt,'cotton',s*.465,.267,0,.343,.268,.303,.122);
   const sleeve=part(avatar,'Sleeve',shirt,'cotton',s*.53,1.07,0,.25,.54,.3,.054);
   part(sleeve,'Folded cuff',0xffdf76,'cotton',0,-.214,0,.273,.115,.322,.024);
   part(sleeve,'Cuff seam',0xd8952e,'cotton',0,-.173,0,.277,.016,.325,.007);
@@ -62,7 +64,7 @@ export function dressGardener(avatar){
 }
 
 const fabrics=[
- [['Sunflower shirt','Sleeve'],'cotton',0xffc947,0xf56365],
+ [['Sunflower shirt','Sleeve','Shoulder cap'],'cotton',0xffc947,0xf56365],
  [['Folded cuff'],'cotton',0xffdf76,0xffb39b],
  [['Cuff seam'],'cotton',0xd8952e,0xbc3846],
  [['Green ribbon'],'cotton',0x5ca72b,0xd83453],

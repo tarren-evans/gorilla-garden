@@ -9,7 +9,7 @@ for(const pressed of [[0,7],[1,5],[0,10]]){
  assert(s.right.x>0&&s.right.y<0);
  assert(Math.hypot(s.move.x,s.move.y)<=1.00001);
 }
-for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[8,'map'],[9,'home'],[11,'center']]){
+for(const [index,key] of [[1,'back'],[2,'bag'],[3,'map'],[4,'camera'],[6,'mix'],[8,'map'],[9,'home'],[11,'center']]){
  const buttons=[];buttons[index]={value:1};assert(samplePad({axes:[],buttons})[key]);
 }
 console.log('PASS standard controller buttons, swap, deadzone, look and sprint');

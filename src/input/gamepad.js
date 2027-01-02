@@ -14,7 +14,7 @@ export function samplePad(pad,swap=false){
  const move=dx||dy?stick(dx,dy):left;
  return {move:{x:move.x,y:-move.y,sprint:down(7)||down(10)||down(5)},right,
   confirm:down(swap?1:0),back:down(swap?0:1),bag:down(2),map:down(3)||down(8),
-  camera:down(4),home:down(9),center:down(11)};
+  camera:down(4),mix:down(6),home:down(9),center:down(11)};
 }
 function visibleControls(root){
  return [...root.querySelectorAll('button:enabled,input:enabled')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
@@ -75,7 +75,7 @@ export function connectPad({navigation,book,farming,camera,overhead,locked,stora
    const dir=Math.max(Math.abs(x),Math.abs(y))<.45?'':Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'up':'down';
    const scroll=root.querySelector('.market-scroll,.bag-grid,.garden-panel')??root;
    if(Math.abs(sample.right.y)>.1)scroll.scrollTop+=dt*420*sample.right.y;
-   if(edge('back')||edge('home')){
+   if(edge('back')||edge('home')||edge('mix')&&root.matches('.quick-audio')){
     if(root.matches('dialog')){
      if(root.classList.contains('first-walk'))root.querySelector('button').click();
      else if(root.classList.contains('garden-market'))farming.closeShop();
@@ -103,7 +103,8 @@ export function connectPad({navigation,book,farming,camera,overhead,locked,stora
    held=dir;
   }else if(!locked()){
    move=sample.move;
-   if(edge('home'))q('#game-home-button')?.click();
+   if(edge('mix'))q('#game-audio-button')?.click();
+   else if(edge('home'))q('#game-home-button')?.click();
    else if(edge('bag'))q('.bag-toggle:not(.map-key)')?.click();
    else if(edge('map'))book.open();
    else if(edge('camera'))camera.toggle();

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Group} from 'three';
+import {Group,Box3} from 'three';
 import {farmerProfile} from '../src/data/farmer-profile.js';
 import {createMemoryStorage} from '../src/data/developer-mode.js';
 import {dressGardener, applyFarmerStyle} from '../src/world/gardener.js';
@@ -32,6 +32,19 @@ const sleeve=root=>root.getObjectByName('Sleeve').material;
 const original=sleeve(avatar);
 for(const style of ['daisy','classic']){
  applyFarmerStyle(player,style);
+ const shirt=avatar.getObjectByName('Sunflower shirt');
+ const caps=shirt.children.filter(child=>child.name==='Shoulder cap');
+ assert.equal(caps.length,2);
+ for(const cap of caps){
+  const arm=avatar.getObjectByName(cap.position.x<0?'Left Shoulder':'Right Shoulder');
+  const sleeve=arm.getObjectByName('Sleeve');
+  assert.equal(cap.material,sleeve.material);
+  for(const z of [0,1.93,2.26,2.59]){
+   arm.rotation.z=z;avatar.updateMatrixWorld(true);
+   assert.ok(new Box3().setFromObject(cap).intersectsBox(new Box3().setFromObject(sleeve)));
+  }
+  arm.rotation.z=0;
+ }
  assert.equal(avatar.getObjectByName('Fringe').scale.y,style==='daisy'?.32:1);
  assert.equal(avatar.getObjectByName('Freckles').scale.x,style==='daisy'?1.46:1);
  assert.equal(avatar.getObjectByName('Flower braids').visible,style==='daisy');

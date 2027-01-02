@@ -92,13 +92,13 @@ export function createPlayground(home,parent,player){
  let challenge=()=>false,giant=false,pulls=0;
  function onCatch(fn,due=()=>false){record=fn;challenge=due;}
  const p=player.position;
- let playSound=null;
+ let playSound=null,quiet=false;
  let ride=null,origin=null,time=0,phase=null,elapsed=0,side=1;
  const target={type:'play'};
  const byWater=()=>Math.abs(p.x-bridgeX)<1.5&&Math.abs(p.z-nearRiverZ(bridgeX))<1.65;
  function nearby(){
   if(ride)return ride;
-  if(byWater())return 'fish';
+  if(byWater()&&!quiet)return 'fish';
   const x=p.x-homeX,z=p.z-homeZ;
   if(Math.hypot(x+5,z+13)<1.9)return 'jump';
   if(Math.abs(x-5)<3.25&&Math.abs(z+13)<2.95)return 'sand';
@@ -147,9 +147,10 @@ export function createPlayground(home,parent,player){
   }
   return true;
  }
- function update(dt){
+ function update(dt,sheltered=false){
+  quiet=sheltered;
   yard.visible=p.z< -24&&Math.abs(p.x-homeX)<45;
-  if(!byWater())phase=null;
+  if(!byWater()||quiet&&phase!=='release')phase=null;
   if(phase){
    elapsed+=dt;
    if(phase==='pull'&&elapsed>=1.18){phase='bite';elapsed=0;}

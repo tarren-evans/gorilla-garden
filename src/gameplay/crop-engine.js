@@ -30,3 +30,11 @@ export function interactWithCrop(plot, actions) {
     const action = { empty: 'plant', planted: 'water', mature: 'harvest' }[plot.stage];
     return action && actions[action](plot.id) ? action : null;
 }
+
+// Reset the growing cycle. Annual crop adapters also return the seed.
+export function loseGrowth(plot){
+    if(!plot||!['planted','sprout','growing','mature'].includes(plot.stage))return false;
+    plot.stage='planted';
+    plot.elapsed=0;
+    return true;
+}

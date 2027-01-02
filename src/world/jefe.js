@@ -89,7 +89,9 @@ export function createJefe(parent,player,nav){
  let arrived=false,goal=null,stops=[],index=0,destination=1,wait=5,stride=0;
  const loop=[[7,6],[-7,6],[-7,-7],[7,-7]];
  const distance=q=>Math.hypot(p.x-q.x,p.z-q.z);
+ let transformed=false;
  function nearby(){
+  if(transformed)return false;
   if(distance(player.position)>2.65)return false;
   for(let i=1;i<6;i++){
    const t=i/6;
@@ -99,7 +101,7 @@ export function createJefe(parent,player,nav){
  }
  function update(delta){
   const dt=Math.min(.1,delta);
-  if(!(dt>0))return;
+  if(transformed||!(dt>0))return;
   actor.visible=distance(player.position)<52;
   const visit=findFarmAt(player.position.x,player.position.z)?.id;
   if(visit)arrived=true;
@@ -145,5 +147,12 @@ export function createJefe(parent,player,nav){
    actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-8*dt));
   }
  }
- return {update,nearby};
+ return {update,nearby,actor,route,get transformed(){return transformed;},
+  setNight(value){
+   transformed=value;stops=[];goal=null;wait=2;
+   actor.visible=!value&&distance(player.position)<52;
+   actor.scale.setScalar(1);body.position.y=0;
+   for(const hip of legs)hip.rotation.x=0;
+  }
+ };
 }

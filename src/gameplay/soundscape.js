@@ -1,60 +1,152 @@
-import {credits} from '../data/wildlife.js';
+import {credits,recordings} from '../data/wildlife.js';
 import {nearRiverDistance} from '../world/countryside-water-layout.js';
 import {bridgeX} from '../world/homestead-layout.js';
 
 // One shared Web Audio context. Short, filtered noise bursts keep effects small.
 export function soundscape(storage,world,weather){
  const read=(k,fallback)=>{try{const v=Number(storage.getItem('gg-'+k)??fallback);return v>=0&&v<=100?v:fallback;}catch{return fallback;}};
- const volume={music:read('music',26),effects:read('effects',55),steps:read('steps',65)};
+ const volume={music:read('music',10),effects:read('effects',55),steps:read('steps',65)};
  let ctx,bus,noise,active=false,oldX,oldZ,distance=0,bird=2,previous='',trackURL='';
  const theme="./evening-on-the-porch.mp3";
+ const morning=new Audio('./morning.mp3');morning.loop=true;
+ const hollow=new Audio('./antlered-presence.mp3');hollow.loop=true;
  const song=new Audio(theme);song.loop=true; song.volume=volume.music/100;
  const status=s=>{const el=document.querySelector('#track-status');if(el)el.textContent=s;};
+ const tracks=[song,morning,hollow],weights=[1,0,0];
+ let target=0,menuFrame=0;
+ for(const track of tracks)track.preload='auto';
+ // A browser can defer a media element until play(). Prime at zero volume
+ // while the outgoing track holds its level, then fade by power.
+ function prime(track){
+  if(volume.music&&!document.hidden&&track.src&&track.paused){
+   track.volume=0;track.play().catch(()=>{});
+  }
+ }
+ function menuFade(){
+  if(!globalThis.requestAnimationFrame){blend(4);return;}
+  let last=performance.now();
+  const step=now=>{
+   if(active||document.hidden)return;
+   blend(Math.min(.1,(now-last)/1000));last=now;
+   if(weights[0]<1&&!song.error)menuFrame=requestAnimationFrame(step);
+  };
+  menuFrame=requestAnimationFrame(step);
+ }
  function playback(){
-  if(!document.hidden&&volume.music&&song.src){if(song.paused)song.play().catch(()=>{});}
-  else song.pause();
+  for(const [i,track] of tracks.entries()){
+   track.volume=Math.sqrt(weights[i])*volume.music/100;
+   if(!document.hidden&&volume.music&&weights[i]>0&&track.src){
+    if(track.paused)track.play().catch(()=>{});
+   }else track.pause();
+  }
+ }
+ function blend(dt){
+  const haunting=weather.nightfall&&world.jefe?.transformed&&!hollow.error;
+  const dusk=weather.clock>=165&&weather.clock<334;
+  let next=!active?0:haunting?2:trackURL||dusk||weather.nightfall?0:1;
+  if(tracks[next].error)next=tracks.findIndex(track=>!track.error);
+  if(next<0)return;
+  const incoming=tracks[next];
+  // Start a fresh morning after sleep. Leave enough of the porch theme
+  // to cover the whole sunset without reaching its quiet tail.
+  if(next!==target&&weights[next]===0&&(!trackURL||next===2)&&
+     (next===2||next===1&&weather.clock<2||incoming.duration-incoming.currentTime<(next===0?55:12))){
+   incoming.currentTime=0;
+  }
+  target=next;
+  if(volume.music&&!document.hidden&&incoming.src){
+   prime(incoming);
+   if(incoming.readyState<3||incoming.seeking||incoming.paused)return;
+  }
+  if(weights[next]===1)return;
+  const delta=Math.min(1,dt/(next===2?1.8:4));
+  let rest=0;
+  for(let i=0;i<tracks.length;i++)if(i!==target){
+   weights[i]=Math.max(0,weights[i]-delta);rest+=weights[i];
+  }
+  weights[target]=Math.max(0,1-rest);
+  playback();
  }
  const calls=new Map(),until=new Map();
+ let loading=false,lastFarm,previewCall;
+ function soundStatus(){
+  const count=recordings.filter(r=>calls.has(String(r.id))).length;
+  return (loading?'Loading animal calls… ': 'Animal recordings · ')+count+' / '+recordings.length+
+    (loading||count===recordings.length?'':' · Built-in effects cover missing calls.');
+ }
+ function refreshStatus(){
+  const out=document.querySelector?.('#animal-status');
+  if(out)out.textContent=soundStatus();
+  for(const btn of document.querySelectorAll?.('[data-call]')??[])btn.disabled=!calls.has(btn.dataset.call);
+ }
  async function loadCalls(){
   if(!ctx.decodeAudioData)return;
-  try{
-   const response=await fetch('./wildlife/index.json');
-   if(!response.ok)return;
-   const index=await response.json();
-   for(const [id,name] of Object.entries(index)){
-    if(!/^[a-z]+\.(ogg|wav)$/.test(name))continue;
-    try{
-     const buffer=await ctx.decodeAudioData(await (await fetch('./wildlife/'+name)).arrayBuffer());
-     let peak=.01;
-     for(let i=0;i<buffer.numberOfChannels;i++){
-      const data=buffer.getChannelData(i);
-      for(let j=0;j<data.length;j++)peak=Math.max(peak,Math.abs(data[j]));
-     }
-     calls.set(id,{buffer,peak});
-    }catch{/* Keep the local effect on devices without this codec. */}
-   }
-  }catch{/* Offline development builds can run without samples. */}
+  loading=true;
+  async function load(id,url){
+   if(calls.has(String(id)))return;
+   try{
+    const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)return;
+    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    // The bundled PCM clips are already trimmed and balanced offline.
+    calls.set(String(id),buffer);
+    refreshStatus();
+   }catch{/* Unsupported formats use the game's built-in calls. */}
+  }
+  async function pack(base){
+   try{
+    const response=await fetch(base+'index.json',{credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)return;
+    const index=await response.json();
+    await Promise.all(recordings.map(({id,key})=>{
+     const name=key+'.wav';
+     if(index[id]===name)return load(id,base+name);
+    }));
+   }catch{/* Missing local manifest or offline. */}
+  }
+  if(typeof __BRAMBLE_CALL__!=='undefined'&&__BRAMBLE_CALL__)await load('bramble','./bramble.wav');
+  await pack('./wildlife/');
+  loading=false;refreshStatus();
  }
- function recorded(id,amount=1){
-  const call=calls.get(String(id));
+ function recorded(id,amount=1,preview=false){
+  const shared=id==='bramble'&&!calls.has('bramble');
+  const call=calls.get(shared?'10':String(id));
   if(!call)return false;
   const now=ctx.currentTime;
-  if(!active||document.hidden||ctx.state!=='running'||!volume.effects||now<(until.get(id)??0))return true;
+  if((!active&&!preview)||document.hidden||ctx.state!=='running'||!volume.effects||!preview&&now<(until.get(id)??0))return true;
   const src=ctx.createBufferSource(),gain=ctx.createGain();
-  src.buffer=call.buffer;
+  src.buffer=call;
+  if(preview){
+   previewCall?.stop();
+   previewCall=src;
+   src.onended=()=>{if(previewCall===src)previewCall=null;};
+  }
   const pitch={Rue:1.35,Ziggy:1.14,Fiona:1.03,Kona:1.18,Oakland:.89};
-  const rate=(id===0?pitch[world.dogs.nearest()??world.dogs.walking]??1:1)*(.965+Math.random()*.07);
+  const rate=(shared ? .68 : id===0?pitch[world.dogs?.nearest?.()??world.dogs?.walking]??1:1)*(.965+Math.random()*.07);
   src.playbackRate.value=rate;
-  const length=id===8?Math.min(2,call.buffer.duration):call.buffer.duration;
+  const length=shared?Math.min(.94,call.duration):call.duration;
   const duration=length/rate;
-  const level=(id==='geese'?.18:id===8?.082:.195)*amount/call.peak;
+  const level=(shared?.7:id==='geese'?.35:.42)*amount;
   gain.gain.setValueAtTime(0,now);
-  gain.gain.linearRampToValueAtTime(level,now+.008);
-  gain.gain.setValueAtTime(level,now+Math.max(.01,duration-.09));
+  gain.gain.linearRampToValueAtTime(level,now+.004);
+  gain.gain.setValueAtTime(level,now+Math.max(.01,duration-.022));
   gain.gain.linearRampToValueAtTime(0,now+duration);
   src.connect(gain);gain.connect(bus);src.start(0,0,length);
-  until.set(id,now+duration+.25);
+  if(!preview)until.set(id,now+duration+.25);
   return true;
+ }
+ function grunt(preview=false,amount=1){
+  if(!ctx||(!active&&!preview)||document.hidden||!volume.effects||ctx.state!=='running')return;
+  if(ctx.currentTime<(until.get('bramble')??0))return;
+  if(!recorded('bramble',amount,preview)){
+   const pitch=.9+.2*Math.random();
+   for(const t of [0,.34]){
+    voice('sawtooth',95*pitch,44*pitch,.39,.036*amount,t);
+    voice('sine',134*pitch,54*pitch,.45,.16*amount,t);
+    voice('noise',420,115,.38,.16*amount,t);
+   }
+   until.set('bramble',ctx.currentTime+1.1);
+  }
  }
  function unlock(){
   try{
@@ -68,7 +160,7 @@ export function soundscape(storage,world,weather){
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
    }
    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-   if(song.paused)playback();
+   playback();
   }catch{}
  }
  for(const event of ['pointerdown','keydown','touchend'])window.addEventListener(event,unlock,{passive:true});
@@ -118,9 +210,14 @@ export function soundscape(storage,world,weather){
   }else if(id===11){
    call(133,83,1.42,.083);voice('sine',363,232,1.16,.021,.07);
   }else if(id===12){
-   call(438,650,.29,.039);
-   for(let j=0;j<6;j++)call(587-j*48,448-j*39,.16,.031,.19+j*.104);
-   voice('noise',980,248,.36,.066,.82);
+   voice('triangle',312*k,685*k,.37,.08);
+   voice('sine',622*k,1310*k,.35,.024);
+   for(let j=0;j<6;j++){
+    const f=(640-j*49)*k,t=.21+j*.115;
+    voice('triangle',f,f*.79,.225,.065-j*.006,t);
+    voice('sine',f*2,f*1.57,.18,.022,t);
+   }
+   voice('noise',720,230,.31,.046,.86);
   }else if(id===0){
    call(359,135,.205,.069);voice('noise',1030,235,.15,.092);
    if(Math.random()<.48)call(303,119,.18,.045,.32);
@@ -136,10 +233,12 @@ export function soundscape(storage,world,weather){
   if(id==='brush')voice('noise',1800,430,.23,.052);
   if(id==='geese'&&!recorded(id,amount)){
    // Nasal, rough call when a device cannot decode the field recording.
-   const hz=205+Math.random()*48;
-   voice('sawtooth',hz,hz*.7,.33,.021*amount);
-   voice('triangle',hz*2.06,hz*1.42,.29,.036*amount);
-   voice('noise',1280,740,.26,.049*amount);
+   const hz=277+Math.random()*35;
+   for(const [n,v] of [[1,.061],[2,.082],[3,.041],[4,.019]]){
+    voice('sine',hz*n,hz*1.29*n,.13,v*amount);
+    voice('sine',hz*1.29*n,hz*.81*n,.36,v*amount,.067);
+   }
+   voice('noise',1020,580,.28,.027*amount,.045);
   }
   if(id==='salmon'){
    voice('noise',720,3500,.38,.126*amount);
@@ -197,7 +296,7 @@ export function soundscape(storage,world,weather){
  }
  function wildlife(id){
   if(weather.raining)return;
-  if(weather.nightfall){
+  if(weather.nightfall||world.sheltered){
    // Sparse, short cricket calls in the grass.
    const hz=3150+Math.random()*380;
    for(let i=0;i<3;i++)voice('sine',hz,hz*.985,.055,.0027,i*.084);
@@ -213,6 +312,7 @@ export function soundscape(storage,world,weather){
   if(event==='swing')voice('noise',800,1400,.4,.012);
  }
  function update(dt){
+  blend(dt);
   const {x,z}=world.player.position;
   const gap=Math.hypot(x-oldX,z-oldZ);oldX=x;oldZ=z;
   const event=world.playground.takeSound?.();
@@ -226,7 +326,7 @@ export function soundscape(storage,world,weather){
   }
   if((dogTimer-=dt)<=0){
    dogTimer=15+Math.random()*14;
-   if(!weather.nightfall&&world.dogs?.locations().some(d=>Math.hypot(x-d.x,z-d.z)<5))animal(0);
+   if(!world.sheltered&&!weather.nightfall&&world.dogs?.locations().some(d=>Math.hypot(x-d.x,z-d.z)<5))animal(0);
   }
   const shore=nearRiverDistance(x,z);
   if(gap<1&&!world.playground.riding)distance+=gap;
@@ -235,9 +335,16 @@ export function soundscape(storage,world,weather){
    distance-=1.08;
    footstep(Math.abs(x-bridgeX)<1.6&&shore<1.45);
   }
+  const farm=world.getCurrentFarm()?.id;
+  if(farm!==lastFarm){
+   lastFarm=farm;
+   if(farm>=6&&farm<=12&&!world.sheltered&&!weather.nightfall&&!indoors){
+    animal(farm);bird=9;
+   }
+  }
   if((bird-=dt)<0){
    bird=7+Math.random()*9;
-   if(!indoors)wildlife(world.getCurrentFarm()?.id);
+   if(!indoors)wildlife(farm);
   }
   rain((indoors?.003:.013)*weather.rainLevel);
   const bank=Math.max(0,Math.min(1,(6.35-shore)/5));
@@ -261,10 +368,11 @@ export function soundscape(storage,world,weather){
  const key='music/'+storage.slot;
  let revision=0;
  function select(file){
+  weights.splice(0,3,1,0,0);target=0;
   song.pause();if(trackURL)URL.revokeObjectURL(trackURL);
   song.removeAttribute('src');trackURL='';
   if(file){trackURL=URL.createObjectURL(file);song.src=trackURL;}else song.src=theme;
-  status(file?'Your track is ready.':'Evening on the Porch · Choose a different song below.');
+  status(file?'Your track is ready.':'Morning on the Farm / Evening on the Porch / Antlered Presence · Choose a different song below.');
   playback();
  }
  async function track(file){
@@ -308,18 +416,24 @@ export function soundscape(storage,world,weather){
  for(const event of ['pointerover','focusin','click'])document.addEventListener(event,menuCue,true);
 
  song.onerror=()=>status('This file could not play. Choose another song.');
- function settings(){
-  return [['music','Background music'],['effects','Sound effects'],['steps','Footsteps']].map(([k,title])=>
-   '<label class="garden-setting-row">'+title+'<input type="range" min="0" max="100" data-mix="'+k+'" value="'+volume[k]+'"></label>').join('')+
-   '<div class="garden-setting-row"><div><small id="track-status">'+(trackURL?'Your track is ready.':'Evening on the Porch · Your own song stays on this device.')+'</small><input type="file" id="local-track" accept="audio/*"><button type="button" id="clear-track">Restore farm theme</button></div></div>'+credits();
+ function settings(compact=false){
+  const sliders=[['music','Background music'],['effects','Sound effects'],['steps','Footsteps']].map(([k,title])=>
+   '<label class="garden-setting-row">'+title+'<input type="range" min="0" max="100" data-mix="'+k+'" value="'+volume[k]+'">'+(compact?'<output>'+volume[k]+'%</output>':'')+'</label>').join('');
+  if(compact)return sliders;
+  return sliders+
+   '<details><summary>Listen to animal calls</summary><div class="call-sampler">'+
+   recordings.map(({id,key})=>'<button type="button" class="garden-menu-button secondary" data-call="'+id+'" '+(calls.has(String(id))?'':'disabled')+'>'+key[0].toUpperCase()+key.slice(1)+'</button>').join('')+'</div></details>'+
+   '<small id="animal-status" role="status">'+soundStatus()+'</small>'+
+   '<button type="button" class="garden-menu-button secondary" id="test-grunt">Hear Bramble’s grunt</button><div class="garden-setting-row"><div><small id="track-status">'+(trackURL?'Your track is ready.':'Morning on the Farm / Evening on the Porch / Antlered Presence · Your own song stays on this device.')+'</small><input type="file" id="local-track" accept="audio/*"><button type="button" id="clear-track">Restore farm theme</button></div></div>'+credits();
  }
  document.addEventListener('input',e=>{
   const k=e.target.dataset?.mix;if(!k)return;
   volume[k]=Number(e.target.value);
+  const output=e.target.nextElementSibling;
+  if(output?.tagName==='OUTPUT')output.value=volume[k]+'%';
   try{storage.setItem('gg-'+k,String(volume[k]));}catch{}
   if(!volume.effects)quiet();
   if(bus)bus.gain.value=volume.effects/100;
-  song.volume=volume.music/100;
   if(k==='effects')voice('sine',560,780,.12,.06);
   if(k==='steps')footstep(false);
   if(k==='music')playback();
@@ -328,10 +442,23 @@ export function soundscape(storage,world,weather){
   if(e.target.id==='local-track'&&e.target.files?.length)track(e.target.files[0]);
  });
  document.addEventListener('click',e=>{
+  if(e.target.dataset?.call){
+   const clip=recordings.find(r=>String(r.id)===e.target.dataset.call);
+   if(clip){
+    unlock();
+    const hear=()=>recorded(clip.id,1,true);
+    if(ctx?.state==='suspended')ctx.resume().then(hear).catch(()=>{});else hear();
+   }
+  }
+  if(e.target.id==='test-grunt'){
+   unlock();
+   if(ctx?.state==='suspended')ctx.resume().then(()=>grunt(true)).catch(()=>{});
+   else grunt(true);
+  }
   if(e.target.id==='clear-track')track(null);
   if(e.target.closest('[data-book^=pet],[data-book^=feed]'))cue('pet');
   if(e.target.closest('.garden-market [data-item]'))cue('sale');
  });
- document.addEventListener('visibilitychange',()=>{playback();if(document.hidden)ctx?.suspend().catch(()=>{});else unlock();});
- return {settings,update,cue,get enabled(){return !!volume.effects;},play(on){active=on;if(on)unlock();else quiet();playback();}};
+ document.addEventListener('visibilitychange',()=>{playback();if(document.hidden)ctx?.suspend().catch(()=>{});else {unlock();if(!active&&weights[0]<1)menuFade();}});
+ return {grunt,settings,update,cue,get enabled(){return !!volume.effects;},play(on){active=on;if(menuFrame)cancelAnimationFrame(menuFrame);if(on)unlock();else {quiet();menuFade();}playback();}};
 }

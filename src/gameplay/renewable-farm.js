@@ -1,3 +1,4 @@
+import {loseGrowth} from './crop-engine.js';
 import {supplyPrice} from './market-price.js';
 import { validCropProgress } from './crop-persistence.js';
 import { interactWithCrop, plantCrop, advanceCrop, harvestCrop } from './crop-engine.js';
@@ -138,9 +139,9 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
             return true;
         },
         interact(id) { return interactWithCrop(access(id)?.plot,{plant,water,harvest}); },
-        rain() {
+        rain(skip=()=>false) {
             let count=0;
-            if(unlocked())for(const b of beds.values())if(waterRenewable(b.plot,1))count++;
+            if(unlocked())for(const b of beds.values())if(!skip(b.plot.id)&&waterRenewable(b.plot,1))count++;
             return count;
         },
         advance(delta) {
@@ -149,7 +150,16 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
                 else if (b.plot.cropId===b.crop.id) advanceCrop(b.plot,b.crop.growthSeconds,delta);
             }
         },
-        getPlot(id) { const b=beds.get(id); return b ? {...b.plot,cropType:b.crop.id} : null; },
+        scorch(id){
+            const b=access(id);
+            if(!loseGrowth(b?.plot))return false;
+            if(!b.crop.renewable){
+                Object.assign(b.plot,createRenewablePlot(id));
+                const stock=inventory[b.crop.id];
+                stock.seeds=Math.min(seedCapacity,stock.seeds+1);
+            }
+            return true;
+        }, getPlot(id) { const b=beds.get(id); return b ? {...b.plot,cropType:b.crop.id} : null; },
         snapshot() { return [...beds.values()].map(b=>({...b.plot,cropType:b.crop.id})); },
         offers() { return Object.values(crops).map(c=>({...c,...inventory[c.id],canBuy:!!quote(c.id,'buy'),canSell:!!quote(c.id,'sell')})); }
     });

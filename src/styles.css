@@ -1534,3 +1534,73 @@ body {
 .garden-market aside button{display:block;margin-top:7px}
 .garden-market .item-icon{width:36px;height:36px;flex-shrink:0}
 @media(max-width:480px){.garden-market article{display:grid;grid-template-columns:36px 1fr 1fr}.garden-market article div{grid-column:span 2}.garden-market article button:first-of-type{grid-column:2}.garden-market article button:only-of-type{grid-column:2/4}}
+
+.game-home-button.game-audio-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    transform: translateX(-84px);
+}
+.game-audio-button svg {display:block;margin:auto;pointer-events:none}
+.quick-audio {
+    background:#294e2b;
+    color:#fff8db;
+    border:2px solid #c2e69a;
+    border-radius:20px;
+    width:min(400px,92vw);
+    max-height:92dvh;
+    overflow:auto;
+    margin:auto;
+    padding:14px;
+    text-align:center;
+}
+.quick-audio::backdrop {background:rgba(17,34,23,.48)}
+.quick-audio h2 {margin:0 0 10px;font-size:21px}
+.quick-audio .garden-setting-row {
+    display:grid;
+    grid-template-columns: min(34vw,130px) 1fr 44px;
+    gap:6px;
+    padding:4px 8px;
+    margin:6px 0;
+    text-align:left;
+    font-size:14px;
+}
+.quick-audio input {accent-color:#ffce69;width:100%;min-width:0;height:36px;margin:0;touch-action:none}
+.quick-audio output {text-align:right;color:#ffdc88;font-variant-numeric:tabular-nums}
+.quick-audio .garden-menu-button {width:100%;min-height:44px;margin-top:4px}
+
+.valley-options {display:flex;gap:6px;justify-content:center}
+.valley-options .garden-menu-button {font-size:13px;flex:1;padding:6px 2px;min-width:0}
+.night-tip {position:absolute;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:42vw;background:#382d51eb;border:1px solid #ffcf78;border-radius:14px;padding:6px 12px;text-align:center;color:#fff5ce;font-size:14px;font-weight:800;z-index:19;pointer-events:none}
+@media(max-height:420px){
+ .quick-audio {padding:8px 12px;max-height:97dvh}
+ .quick-audio h2 {font-size:17px;margin:0}
+ .quick-audio .garden-setting-row {padding-block:0;margin:4px 0}
+ .night-tip {font-size:12px;top:37px;max-width:36vw}
+}
+
+.daylight {
+ position:absolute;z-index:18;top:max(10px,env(safe-area-inset-top));left:50%;
+ transform:translateX(-50%);width:min(27vw,270px);pointer-events:none;text-align:center;
+}
+.sky-band{height:15px;background:linear-gradient(90deg,#ffc17b,#9de7ff 25%,#7ecae4 42%,#ff9260 57%,#685184 66%,#242557 83%,#58487c);
+ border:2px solid #fff2c7;border-radius:18px;position:relative;box-shadow:0 2px 4px #182b3855}
+.sky-band i{position:absolute;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;
+ border:2px solid #fff8bc;background:#ffcc37;border-radius:50%;box-shadow:0 0 0 2px #bd720e,0 0 8px #ffeb6e}
+.sky-band i.moon{background:#fff9c9;box-shadow:0 0 0 2px #433766}
+.sky-band i.moon:after{content:'';position:absolute;inset:-1px -1px 3px 4px;background:#443c72;border-radius:50%}
+.daylight span{display:inline-block;color:#fff9d7;background:#243d36db;border-radius:10px;padding:2px 10px;margin-top:4px;font-size:12px;font-weight:800}
+#app .night-tip{top:calc(max(10px,env(safe-area-inset-top)) + 44px);max-width:min(38vw,390px)}
+@media(max-width:850px){
+ .daylight{width:24vw;left:55%}
+ #app .night-tip{left:55%;max-width:32vw;font-size:11px}
+}
+@media(orientation:portrait){
+ .daylight{top:49px;left:50%;width:31vw}
+ #app .night-tip{top:36%;left:50%;max-width:76vw}
+}
+
+.bramble-flight .farming-hud,.bramble-flight .game-home-button,.bramble-flight .daylight{visibility:hidden;pointer-events:none}
+.call-sampler{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.5rem 0}
+.call-sampler .garden-menu-button{min-width:0;min-height:40px;padding:.35rem;font-size:.92rem}

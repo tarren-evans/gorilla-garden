@@ -95,6 +95,7 @@ export function collectionBadgeMarkup(entries) {
 export function createGameNavigation({
     farmerPicker,
     audio,
+    lighting,onMix = () => {},
     app,
     world,
     preferences,
@@ -123,6 +124,37 @@ export function createGameNavigation({
     homeButton.textContent = 'Home';
 
     app.appendChild(homeButton);
+
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.id = 'game-audio-button';
+    gear.className = 'game-home-button game-audio-button';
+    gear.title = 'Farm settings (M)';
+    gear.setAttribute('aria-label','Farm settings');
+    gear.setAttribute('aria-haspopup','dialog');
+    gear.innerHTML = '<svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.3 2 3.5-2 2 .2 2.2 2.2 1.8-1.6 3.7-2.9-.6-1.7 1.6-.6 3H10l-.8-2.9-2-1.1-2.6.7-2-3.5 2.1-2.1V10L2.6 8l2-3.5 2.8 1.1 1.9-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>';
+    const mix = document.createElement('dialog');
+    mix.className = 'quick-audio';
+    mix.setAttribute('aria-labelledby','audio-title');
+    app.append(gear,mix);
+    gear.onclick = () => {
+        if (!state.isPlaying() || app.querySelector('dialog[open]') || app.classList.contains('farm-shop-open')) return;
+        mix.innerHTML = '<h2 id="audio-title">Farm settings</h2>'+audio.settings(true)+lighting.settings()+
+            '<button class="garden-menu-button" type="button">Back to game</button>';
+        mix.querySelector(':scope > button').onclick = () => mix.close();
+        onMix(true);
+        mix.showModal();
+    };
+    mix.onclose = () => {
+        if (mix.open) return;
+        mix.replaceChildren();
+        onMix(false);
+    };
+    window.addEventListener('keydown',event=>{
+        if (event.code!=='KeyM'||event.repeat||event.ctrlKey||event.metaKey||event.altKey) return;
+        if (mix.open) mix.close();
+        else if (!gear.hidden) gear.click();
+    });
 
     function button(label, action, className = '') {
         return `
@@ -186,7 +218,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.13 // HEARTH AND RIVER
+                        v0.0.14 // BRAMBLE NIGHTS
                     </div>
                 </div>
             </div>
@@ -246,11 +278,12 @@ export function createGameNavigation({
             'Settings',
             'Make your garden feel just right.',
             `
+                ${lighting?.settings()??''}
                 ${audio?.settings()??''}
                 <div class="garden-setting-row">
                     <div>
                         <strong>Controller</strong>
-                        <small>Left stick or D-pad to move. Right stick to look or scroll. A / Cross to choose, B / Circle to go back. X / Square opens Bag. Y / Triangle opens Map. LB / L1 switches view. RT / R2 sprints. Start goes home.</small>
+                        <small>Left stick or D-pad to move. Right stick to look or scroll. A / Cross to choose, B / Circle to go back. X / Square opens Bag. Y / Triangle opens Map. LB / L1 switches view. RT / R2 sprints. LT / L2 opens farm settings. Start goes home.</small>
                         <button type="button" class="garden-menu-button secondary" id="swap-pad">Swap confirm and back</button>
                     </div>
                 </div>
@@ -348,7 +381,7 @@ export function createGameNavigation({
         app.classList.toggle('garden-menu-open', !playing);
 
         overlay.hidden = playing;
-        homeButton.hidden = !playing;
+        homeButton.hidden = gear.hidden = !playing;
 
         if (playing) {
             overlay.innerHTML = '';
@@ -473,6 +506,7 @@ export function createGameNavigation({
     return Object.freeze({
         navigate,
         isPlaying: state.isPlaying,
+        mixing: () => mix.open,
         getScreen: state.getScreen,
         hasStarted: state.hasStarted
     });

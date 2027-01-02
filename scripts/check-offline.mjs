@@ -17,7 +17,14 @@ for(const name of ['install','activate']){
  await pending;
 }
 offline=true;
-assert(data.size>=9);
+const calls=await data.get(scope+'wildlife/index.json').clone().json();
+assert.equal(Object.keys(calls).length,9);
+for(const key of ['horse','geese','hen','dog','mallard','cow','sheep','pig','rabbit']){
+ const file=key+'.wav';
+ assert.ok(Object.values(calls).includes(file));
+ const cached=data.get(scope+'wildlife/'+file);
+ assert.ok(cached&&Buffer.from(await cached.clone().arrayBuffer()).equals(readFileSync('public/wildlife/'+file)),file);
+}
 for(const url of [scope,...data.keys()]){
  let result;
  handlers.fetch({request:{url,method:'GET',mode:url===scope?'navigate':'same-origin'},respondWith(p){result=p;}});

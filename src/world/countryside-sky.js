@@ -5,10 +5,22 @@ export function createCountrysideSky(scene) {
  scene.background=horizon.clone();
  scene.fog=new THREE.Fog(horizon,SKY.fogNear,SKY.fogFar);
  const root=new THREE.Group(); root.name='Countryside sky'; scene.add(root);
+ const solar=new THREE.Vector3(),lunar=new THREE.Vector3();
  const dome=new THREE.Mesh(new THREE.SphereGeometry(SKY.radius,24,12),new THREE.ShaderMaterial({
-  side:THREE.BackSide,depthWrite:false,uniforms:{horizon:{value:horizon},zenith:{value:zenith}},
+  side:THREE.BackSide,depthWrite:false,uniforms:{solar:{value:solar},lunar:{value:lunar},horizon:{value:horizon},zenith:{value:zenith}},
   vertexShader:`varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader:`varying vec3 direction; uniform vec3 horizon; uniform vec3 zenith; void main(){float t=smoothstep(0.0,0.8,normalize(direction).y);gl_FragColor=vec4(mix(horizon,zenith,t),1.0);
+  fragmentShader:`varying vec3 direction; uniform vec3 horizon; uniform vec3 zenith,solar,lunar; void main(){float t=smoothstep(0.0,0.8,normalize(direction).y);gl_FragColor=vec4(mix(horizon,zenith,t),1.0);
+vec3 ray=normalize(direction);
+ float sunDist=length(ray-solar), moonDist=length(ray-lunar);
+ float sunUp=smoothstep(-.04,.095,solar.y),moonUp=smoothstep(-.04,.09,lunar.y);
+ vec3 sky=gl_FragColor.rgb;
+ sky+=vec3(1.,.53,.14)*pow(max(0.,1.-sunDist*2.8),3.)*sunUp;
+ sky=mix(sky,vec3(1.,.93,.56),sunUp*(1.-smoothstep(.070,.073,sunDist)));
+ sky+=vec3(.18,.25,.48)*pow(max(0.,1.-moonDist*3.5),3.)*moonUp;
+ vec2 uv=vec2(dot(ray,normalize(cross(lunar,vec3(0.,1.,0.)))),ray.y-lunar.y);
+ float pits=step(length(uv-vec2(.027,.019)),.014)+step(length(uv+vec2(.022,.02)),.011)+step(length(uv-vec2(.011,-.029)),.006);
+ sky=mix(sky,vec3(.81,.89,1.)-pits*.17,moonUp*(1.-smoothstep(.061,.064,moonDist)));
+ gl_FragColor.rgb=sky;
 #include <colorspace_fragment>
 }`
  }));
@@ -51,11 +63,19 @@ export function createCountrysideSky(scene) {
  }
  const pale=new THREE.Color(0xa8c3cd),peach=new THREE.Color(0xffaf83),night=new THREE.Color(0x475985);
  const dark=new THREE.Color(0x14254a);
- function tint(n,w,d){
+ function tint(n,w,d,gloom=0,time=0){
+  const a=(time<330?time+30:time-330)*Math.PI/240;
+  const b=(time-201)*Math.PI/142;
+  solar.set(Math.cos(a),.74*Math.sin(a),-.74).normalize();
+  lunar.set(-Math.cos(b),.56*Math.sin(b),-.88).normalize();
+  if(time<180)lunar.y=-1;
   horizon.setHex(0xd8eef8).lerp(pale,w).lerp(peach,d).lerp(night,n);
   zenith.setHex(0x78bde9).lerp(pale,w).lerp(dark,n);
+  horizon.multiplyScalar(1-.96*gloom);
+  zenith.multiplyScalar(1-.86*gloom);
   scene.background.copy(horizon);scene.fog.color.copy(horizon);
-  clouds.material.color.setHex(0xfffdf6).lerp(pale,w).lerp(night,n);
+  clouds.material.color.setHex(0xfffdf6).lerp(pale,w).lerp(night,n).multiplyScalar(1-.91*gloom);
  }
+ tint(0,0,0);
  return {tint,update,setCloudVisibility,follow(camera){dome.position.copy(camera.position);}};
 }

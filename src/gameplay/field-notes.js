@@ -1,3 +1,4 @@
+import {emberState} from './ember-watch.js';
 export const breeds=['Rue','Ziggy','Fiona','Kona','Oakland'];
 export const perks=['Plants grow faster','Animals get ready faster','Find bigger fish','Refill one splash every 15 seconds','Help both plants and animals'];
 export const species=['Salmon','Rainbow trout','Bluegill','Golden carp','Sturgeon'];
@@ -8,7 +9,7 @@ export const costs=[15,25,40];
 export function fieldNotes(raw){
  const int=(v,max=99999)=>Number.isInteger(v)&&v>=0&&v<=max?v:0;
  return {
-  day:int(raw?.day)||1,time:int(raw?.time,359),
+  dug:emberState({fires:raw?.dug}).fires,embers:emberState(raw?.embers),day:int(raw?.day)||1,time:int(raw?.time,359),
   hearts:breeds.map((_,i)=>int(raw?.hearts?.[i],5)),
   fish:species.map((_,i)=>({count:int(raw?.fish?.[i]?.count),best:int(raw?.fish?.[i]?.best,i===4?240:120)})),
   decor:decor.map((_,i)=>raw?.decor?.[i]===true),

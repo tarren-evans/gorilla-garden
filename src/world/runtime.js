@@ -1,3 +1,4 @@
+import {animalShelter} from './animal-shelter.js';
 import {createPlayground} from './playground.js';
 import {fitCrateObstacle} from './selling-crate.js';
 import {createJefe} from './jefe.js';
@@ -83,6 +84,7 @@ export function createWorldRuntime(scene, options = {}) {
     const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview) || (id === 9 && sheepPreview) || (id === 10 && pigPreview) || (id === 11 && dairyPreview) || (id === 12 && horsePreview) || (id === 13 && tropicalPreview) || (id === 14 && junglePreview) || (id === 15 && finalePreview);
     const state = createWorldState();
     const loadedFarms = new Map();
+    const shelters=animalShelter(loadedFarms);
 
     const level = getLevelConfig(1);
     const tile = getFarmTile(1);
@@ -146,7 +148,7 @@ export function createWorldRuntime(scene, options = {}) {
         get minZ() { return movementBounds.minZ; },
         get maxZ() { return movementBounds.maxZ; }
     });
-    let revision=0;
+    let revision=0,animalClock=0;
     const navigationView = Object.freeze({
         get revision(){return revision;},
         isBlocked(x,z) { return navigation.isBlocked(x,z); },
@@ -213,7 +215,8 @@ export function createWorldRuntime(scene, options = {}) {
         update(0);
         return true;
     }
-    function update(delta) {
+    function update(delta,clock=animalClock) {
+        animalClock=clock;
         const p=props.player.position;
         p.y=floorY+elevation(p.x,p.z);
         let changed=false;
@@ -222,15 +225,17 @@ export function createWorldRuntime(scene, options = {}) {
             if(!link.active && link.access.canTraverse()) {link.active=true;changed=true;}
         }
         if(changed) rebuildNavigation();
-        dogs.update(delta,playground.origin??p);
+        shelters.update(clock);
+        dogs.update(delta,playground.origin??p,clock);
         homestead.userData.house.update(delta,p,dogs);
-        playground.update(delta);
+        playground.update(delta,dogs.sheltered);
         jefe.update(delta);
-        flyover(delta,p,sound);
-        ground.userData.updateRiver(delta,p,sound);
+        flyover(delta,p,sound,dogs.sheltered);
+        ground.userData.updateRiver(delta,p,sound,dogs.sheltered);
         // Animate the flock only while the player is on the farm.
         if(getCurrentFarm()?.id===15)loadedFarms.get(15).animate(delta,props.player.position);
         if(getCurrentFarm()?.id===14)loadedFarms.get(14).animate(delta,props.player.position);
+        if(shelters.active)return;
         const birdFarm=loadedFarms.get(6);
         if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
         const duckFarm=loadedFarms.get(7);
@@ -289,6 +294,8 @@ export function createWorldRuntime(scene, options = {}) {
         firstFarm,
         navigation: navigationView,
         homestead, dogs, jefe, playground,
+        openRoads:()=>[...links.values()].filter(l=>l.active).map(l=>l.connection),
+        get sheltered(){return dogs.sheltered;},
         onSound(fn){sound=fn;},
         isAtHome:()=>atHome(props.player.position.x,props.player.position.z),
         movementBounds: movementBoundsView,

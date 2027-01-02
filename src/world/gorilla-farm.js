@@ -100,5 +100,5 @@ export function createGorillaFarm(parent){
  function startPull(avatar){
   harvest=createSharedHarvest(root,friend,gorilla,avatar);harvest.update(0);
  }
- return {startPull,get harvest(){return harvest;},id:15,tile,definition,level,garden,obstacles,openings,targets,sync,animate,wave:gorilla.wave};
+ return {friend,startPull,get harvest(){return harvest;},id:15,tile,definition,level,garden,obstacles,openings,targets,sync,animate,wave:gorilla.wave};
 }

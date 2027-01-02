@@ -41,7 +41,8 @@ export function createGeese(parent){
  unit.dispose();
  const pose=new T.Object3D();
  let wait=16,age=0,pass=0;
- return function update(dt,player,sound){
+ return function update(dt,player,sound,sheltered){
+  if(sheltered){flock.visible=false;wait=16;return;}
   const last=flock.visible?age:-1;
   if(!(dt>0))return;
   if(!flock.visible){
