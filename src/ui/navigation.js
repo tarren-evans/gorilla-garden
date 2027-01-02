@@ -221,7 +221,7 @@ export function createGameNavigation({
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.15-controller // CONTROLLER PLAYTEST
+                        v0.0.16 // WOODLAND WONDER
                     </div>
                 </div>
             </div>

@@ -24,7 +24,7 @@ $key="$out\playtest.jks"
 if(!(Test-Path $key)){
     Invoke-BuildStep keytool @('-genkeypair','-alias','playtest','-keyalg','RSA','-validity','3650','-keystore',$key,'-storepass','android','-keypass','android','-dname','CN=Gorilla Garden Playtest')
 }
-$apk="$out\Gorilla-Garden-0.0.15-controller.apk"
+$apk="$out\Gorilla-Garden-0.0.16.apk"
 Invoke-BuildStep "$tools\apksigner.bat" @('sign','--ks',$key,'--ks-pass','pass:android','--out',$apk,"$stage\aligned.apk")
 Invoke-BuildStep "$tools\apksigner.bat" @('verify','--verbose',$apk)
 # Verify exact Android paths and bytes, including nested Vite and audio assets.

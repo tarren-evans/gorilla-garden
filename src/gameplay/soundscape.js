@@ -12,8 +12,10 @@ export function soundscape(storage,world,weather){
  const hollow=new Audio('./antlered-presence.mp3');hollow.loop=true;
  const song=new Audio(theme);song.loop=true; song.volume=volume.music/100;
  const status=s=>{const el=document.querySelector('#track-status');if(el)el.textContent=s;};
- const tracks=[song,morning,hollow],weights=[1,0,0];
- let target=0,menuFrame=0;
+ const menu=new Audio("./woodland-wonder.mp3");menu.loop=true;
+ const MENU=3;
+ const tracks=[song,morning,hollow,menu],weights=[0,0,0,1];
+ let target=MENU,menuFrame=0;
  for(const track of tracks)track.preload='auto';
  // A browser can defer a media element until play(). Prime at zero volume
  // while the outgoing track holds its level, then fade by power.
@@ -23,12 +25,13 @@ export function soundscape(storage,world,weather){
   }
  }
  function menuFade(){
+  if(menuFrame)cancelAnimationFrame(menuFrame);
   if(!globalThis.requestAnimationFrame){blend(4);return;}
   let last=performance.now();
   const step=now=>{
    if(active||document.hidden)return;
    blend(Math.min(.1,(now-last)/1000));last=now;
-   if(weights[0]<1&&!song.error)menuFrame=requestAnimationFrame(step);
+   if(weights[target]<1&&!tracks[target].error)menuFrame=requestAnimationFrame(step);
   };
   menuFrame=requestAnimationFrame(step);
  }
@@ -43,13 +46,13 @@ export function soundscape(storage,world,weather){
  function blend(dt){
   const haunting=weather.nightfall&&world.jefe?.transformed&&!hollow.error;
   const dusk=weather.clock>=165&&weather.clock<334;
-  let next=!active?0:haunting?2:trackURL||dusk||weather.nightfall?0:1;
+  let next=!active?MENU:haunting?2:trackURL||dusk||weather.nightfall?0:1;
   if(tracks[next].error)next=tracks.findIndex(track=>!track.error);
   if(next<0)return;
   const incoming=tracks[next];
   // Start a fresh morning after sleep. Leave enough of the porch theme
   // to cover the whole sunset without reaching its quiet tail.
-  if(next!==target&&weights[next]===0&&(!trackURL||next===2)&&
+  if(next!==target&&weights[next]===0&&(next!==0||!trackURL)&&
      (next===2||next===1&&weather.clock<2||incoming.duration-incoming.currentTime<(next===0?55:12))){
    incoming.currentTime=0;
   }
@@ -368,11 +371,11 @@ export function soundscape(storage,world,weather){
  const key='music/'+storage.slot;
  let revision=0;
  function select(file){
-  weights.splice(0,3,1,0,0);target=0;
+  // A saved farm song must never replace the title music on startup.
   song.pause();if(trackURL)URL.revokeObjectURL(trackURL);
   song.removeAttribute('src');trackURL='';
   if(file){trackURL=URL.createObjectURL(file);song.src=trackURL;}else song.src=theme;
-  status(file?'Your track is ready.':'Morning on the Farm / Evening on the Porch / Antlered Presence · Choose a different song below.');
+  status(file?'Your track is ready.':'Woodland Wonder / Morning on the Farm / Evening on the Porch / Antlered Presence · Choose a different song below.');
   playback();
  }
  async function track(file){
@@ -424,7 +427,7 @@ export function soundscape(storage,world,weather){
    '<details><summary>Listen to animal calls</summary><div class="call-sampler">'+
    recordings.map(({id,key})=>'<button type="button" class="garden-menu-button secondary" data-call="'+id+'" '+(calls.has(String(id))?'':'disabled')+'>'+key[0].toUpperCase()+key.slice(1)+'</button>').join('')+'</div></details>'+
    '<small id="animal-status" role="status">'+soundStatus()+'</small>'+
-   '<button type="button" class="garden-menu-button secondary" id="test-grunt">Hear Bramble’s grunt</button><div class="garden-setting-row"><div><small id="track-status">'+(trackURL?'Your track is ready.':'Morning on the Farm / Evening on the Porch / Antlered Presence · Your own song stays on this device.')+'</small><input type="file" id="local-track" accept="audio/*"><button type="button" id="clear-track">Restore farm theme</button></div></div>'+credits();
+   '<button type="button" class="garden-menu-button secondary" id="test-grunt">Hear Bramble’s grunt</button><div class="garden-setting-row"><div><small id="track-status">'+(trackURL?'Your track is ready.':'Woodland Wonder / Morning on the Farm / Evening on the Porch / Antlered Presence · Your own song stays on this device.')+'</small><input type="file" id="local-track" accept="audio/*"><button type="button" id="clear-track">Restore farm theme</button></div></div>'+credits();
  }
  document.addEventListener('input',e=>{
   const k=e.target.dataset?.mix;if(!k)return;
@@ -459,6 +462,6 @@ export function soundscape(storage,world,weather){
   if(e.target.closest('[data-book^=pet],[data-book^=feed]'))cue('pet');
   if(e.target.closest('.garden-market [data-item]'))cue('sale');
  });
- document.addEventListener('visibilitychange',()=>{playback();if(document.hidden)ctx?.suspend().catch(()=>{});else {unlock();if(!active&&weights[0]<1)menuFade();}});
- return {grunt,settings,update,cue,get enabled(){return !!volume.effects;},play(on){active=on;if(menuFrame)cancelAnimationFrame(menuFrame);if(on)unlock();else {quiet();menuFade();}playback();}};
+ document.addEventListener('visibilitychange',()=>{playback();if(document.hidden)ctx?.suspend().catch(()=>{});else {unlock();if(!active&&weights[MENU]<1)menuFade();}});
+ return {grunt,settings,update,blend,cue,get enabled(){return !!volume.effects;},play(on){active=on;if(menuFrame)cancelAnimationFrame(menuFrame);if(on){unlock();blend(.001);}else {quiet();playback();menuFade();}}};
 }

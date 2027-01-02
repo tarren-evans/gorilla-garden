@@ -250,7 +250,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.15-controller // CONTROLLER PLAYTEST
+            v0.0.16 // WOODLAND WONDER
         </div>
 
         <button
@@ -585,7 +585,8 @@ function initialize() {
         }
         if(!welcome.active)book.update(Math.min(.1,delta));
         farming.update(delta);
-        if(!welcome.active)audio.update(Math.min(delta,.1));
+        if(welcome.active)audio.blend(Math.min(delta,.1));
+        else audio.update(Math.min(delta,.1));
 
         if (
             performance.now() - lastSaveTime >=
