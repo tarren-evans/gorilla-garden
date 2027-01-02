@@ -530,7 +530,7 @@ function initialize() {
             : (timestamp - previousFrame) / 1000;
 
         previousFrame = timestamp;
-        display.tick(delta);
+        display.tick(delta,renderer.info.render,cameraSystem.getCamera()!==camera);
 
         if(chase.toss.active){
             chase.update(Math.min(.1,delta),false);
@@ -595,7 +595,11 @@ function initialize() {
             performance.now() - lastSaveTime >=
             SAVE_SETTINGS.autosaveMilliseconds
         ) {
-            saveAdventure();
+            if(display.diagnostics && !testExpansion && adventureStarted && !resettingAdventure){
+                const start=performance.now();
+                const success=saveAdventure();
+                display.autosave(performance.now()-start,success);
+            }else saveAdventure();
         }
 
         render();
@@ -696,7 +700,7 @@ function initialize() {
                 if(Math.abs(indoorZoom-1)<.001)indoorZoom=1;
                 view.zoom=base*indoorZoom;view.updateProjectionMatrix();
                 try{renderer.render(scene,view);}finally{view.zoom=base;view.updateProjectionMatrix();}
-            }else sky.renderFirstPerson(renderer,view);
+            }else sky.renderFirstPerson(renderer,view,display.distance);
             return;
         }
 

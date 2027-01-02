@@ -1,3 +1,4 @@
+import {viewDistances,validDistance} from '../data/view-distance.js';
 import * as THREE from 'three';
 import { SKY, cloudLayout, cloudX } from './countryside-sky-layout.js';
 export function createCountrysideSky(scene) {
@@ -77,14 +78,16 @@ vec3 ray=normalize(direction);
   clouds.material.color.setHex(0xfffdf6).lerp(pale,w).lerp(night,n).multiplyScalar(1-.91*gloom);
  }
  tint(0,0,0);
- // First-person sightlines can span all five farm columns. Fade the
- // second ring into the horizon before clipping. Other views share this
- // scene and must retain their own projection, sky and fog distances.
- function renderFirstPerson(renderer,camera){
+ // Full Valley uses the unmodified camera and original sky. Scope shorter
+ // distances to a single first-person draw, including on render failure.
+ function renderFirstPerson(renderer,camera,id='full'){
+  const mode=validDistance(id);
+  if(mode==='full')return renderer.render(scene,camera);
+  const preset=viewDistances[mode];
   const fog=scene.fog,near=fog.near,far=fog.far,clip=camera.far;
-  camera.far=60;
+  camera.far=preset.clip;
   camera.updateProjectionMatrix();
-  fog.near=29;fog.far=58;
+  fog.near=preset.near;fog.far=preset.far;
   dome.scale.setScalar((camera.far-1)/SKY.radius);
   try{renderer.render(scene,camera);}
   finally{

@@ -1,3 +1,4 @@
+import {viewDistances} from '../src/data/view-distance.js';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createWorldRuntime} from '../src/world/runtime.js';
@@ -32,7 +33,7 @@ function checkRestore(){
  assert.equal(scene.fog.near,fog.near);assert.equal(scene.fog.far,fog.far);
  assert.equal(dome.scale.x,1);
 }
-let before=0,after=0,oldTriangles=0,newTriangles=0,views=0;
+let views=0;const totals={full:0,balanced:0,performance:0};
 for(const {x,z} of world.tiles){
  world.player.position.set(x,.1,z);
  overhead.position.set(x+25,32,z+36);overhead.lookAt(x,0,z);overhead.updateMatrixWorld();
@@ -43,21 +44,31 @@ for(const {x,z} of world.tiles){
   camera.position.set(x,1.95,z);camera.lookAt(x+dx,1.95,z+dz);camera.updateMatrixWorld();
   sky.follow(camera);
   const old=count(scene,camera);
-  sky.renderFirstPerson({render(scene,view){
-   assert(scene.fog.far<view.far);
-   assert(dome.scale.x*dome.geometry.parameters.radius<view.far);
-   const next=count(scene,view);
-   assert(next.meshes<=old.meshes);
-   before+=old.meshes;after+=next.meshes;
-   oldTriangles+=old.triangles;newTriangles+=next.triangles;views++;
-  }},camera);
-  checkRestore();
+  let previous=old;
+  for(const [name,id] of [['full',undefined],['balanced','balanced'],['performance','performance']]){
+   sky.renderFirstPerson({render(scene,view){
+    const preset=viewDistances[name];
+    assert.equal(view.far,preset.clip);
+    assert.equal(scene.fog.near,preset.near);
+    assert.equal(scene.fog.far,preset.far);
+    assert(scene.fog.far<view.far);
+    assert(dome.scale.x*dome.geometry.parameters.radius<view.far);
+    const next=count(scene,view);
+    if(name==='full')assert.deepEqual(next,old);
+    assert(next.meshes<=previous.meshes&&next.triangles<=previous.triangles);
+    totals[name]+=next.meshes;
+    previous=next;
+   }},camera,id);
+   checkRestore();
+  }
+  views++;
  }
  world.avatar.visible=true;sky.follow(overhead);sky.setCloudVisibility(false);
  assert.deepEqual(count(scene,overhead),overheadCount);
 }
-assert.throws(()=>sky.renderFirstPerson({render(){throw Error('test');}},camera),/test/);
+assert.throws(()=>sky.renderFirstPerson({render(){throw Error('test');}},camera,'balanced'),/test/);
 checkRestore();
-assert(after<before&&newTriangles<oldTriangles);
-console.log({views,before,after,oldTriangles,newTriangles});
+assert(totals.full>totals.balanced&&totals.balanced>totals.performance);
+assert.equal(views,60);
+console.log({views,totals});
 console.log('PASS 15 overhead views unchanged and first-person state restored');

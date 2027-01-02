@@ -1659,7 +1659,21 @@ body {
     pointer-events:none; z-index:20;
 }
 .garden-menu-open .frame-meter,.frame-meter[hidden]{display:none}
-.display-options{display:flex;gap:10px;flex-wrap:wrap}
+.display-options{display:grid;gap:7px;margin:8px 0 12px;text-align:left;font-size:14px}
+.distance-buttons,.meter-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.display-options .distance-buttons button,.display-options .meter-buttons button{
+    flex:1 1 auto;padding:8px 5px;min-height:42px;cursor:pointer;font-size:13px;
+}
+.display-options .distance-buttons button{flex:1 1 0;min-width:0}
+.diagnostic-summary:not([hidden]){display:flex;align-items:center;gap:8px;justify-content:space-between}
+.diagnostic-summary span,.diagnostic-meter{white-space:pre-line;font-variant-numeric:tabular-nums}
+.diagnostic-summary span{font-size:12px}
+.display-options .diagnostic-summary button{font-size:12px;padding:6px 8px;min-height:40px}
+.frame-meter.diagnostic-meter{font-size:clamp(10px,2.3vmin,12px);background:#102619ed;line-height:1.3}
+@media(max-width:420px){
+    .display-options .distance-buttons button{font-size:11px;padding-inline:1px}
+    .distance-buttons,.meter-buttons{gap:3px}
+}
 .display-options button{border:2px solid #d4e9a9;border-radius:12px;padding:9px 14px;background:#23492e;color:#fff8cc;font:inherit;font-weight:700}
 .display-options button[aria-pressed="true"]{background:#ffda75;color:#24412c}
 .garden-market .market-balance {
