@@ -45,13 +45,14 @@ export function soundscape(storage,world,weather){
   const pitch={Rue:1.35,Ziggy:1.14,Fiona:1.03,Kona:1.18,Oakland:.89};
   const rate=(id===0?pitch[world.dogs.nearest()??world.dogs.walking]??1:1)*(.965+Math.random()*.07);
   src.playbackRate.value=rate;
-  const duration=call.buffer.duration/rate;
+  const length=id===8?Math.min(2,call.buffer.duration):call.buffer.duration;
+  const duration=length/rate;
   const level=(id==='geese'?.18:id===8?.082:.195)*amount/call.peak;
   gain.gain.setValueAtTime(0,now);
   gain.gain.linearRampToValueAtTime(level,now+.008);
   gain.gain.setValueAtTime(level,now+Math.max(.01,duration-.09));
   gain.gain.linearRampToValueAtTime(0,now+duration);
-  src.connect(gain);gain.connect(bus);src.start();
+  src.connect(gain);gain.connect(bus);src.start(0,0,length);
   until.set(id,now+duration+.25);
   return true;
  }

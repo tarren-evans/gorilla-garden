@@ -1,13 +1,29 @@
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
 import {recordings} from '../src/data/wildlife.js';
 
 // Never contact third parties from a player's device. The service worker
 // includes the finished files with the rest of the local game.
 const out=process.argv.includes('--dev')?'public/wildlife':'dist/wildlife';
 await mkdir(out,{recursive:true});
-function rabbitClip(data){
- const fmt=data.indexOf('fmt ')+8,start=data.indexOf('data',fmt)+8;
- if(fmt<8||start<8||data.readUInt16LE(fmt)!==1||data.readUInt16LE(fmt+14)!==16)throw Error('Unexpected WAV');
+function rabbitClip(data,convertedOnce=false){
+ const fmt=data.indexOf('fmt ')+8;
+ let start=0;
+ for(let pos=12;pos+8<=data.length;){
+  if(data.toString('ascii',pos,pos+4)==='data'){start=pos+8;break;}
+  const bytes=data.readUInt32LE(pos+4);
+  pos+=8+bytes+(bytes%2);
+ }
+ const format=fmt>=8?data.readUInt16LE(fmt):0;
+ const pcm=format===1||(format===65534&&data.readUInt16LE(fmt+24)===1);
+ if(!start||!pcm||data.readUInt16LE(fmt+14)!==16){
+  if(convertedOnce)throw Error("Invalid converted WAV");
+  const converted=spawnSync('ffmpeg',['-loglevel','error','-f','wav','-i','pipe:0','-ac','1','-ar','22050','-c:a','pcm_s16le','-f','wav','pipe:1'],{input:data,maxBuffer:5000000,timeout:12000});
+  if(converted.status===0&&converted.stdout.readUInt16LE(20)===1)return rabbitClip(converted.stdout,true);
+  // Browsers can decode additional WAV types. Limit playback to a short excerpt.
+  if(data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WAVE'&&data.length<7500000)return data;
+  throw Error('Unexpected WAV');
+ }
  const channels=data.readUInt16LE(fmt+2),hz=data.readUInt32LE(fmt+4);
  if(![1,2].includes(channels)||hz<8000||hz>96000)throw Error('Unsupported channels');
  const stride=channels*2;
@@ -39,7 +55,7 @@ async function get(r){
    data=Buffer.from(await res.arrayBuffer());
    if(r.id===8)data=rabbitClip(data);
   }
-  if(data.length<1000||data.length>500000||data.toString('ascii',0,4)!==(r.id===8?'RIFF':'OggS'))throw Error('Invalid recording');
+  if(data.length<1000||data.length>(r.id===8?7500000:500000)||data.toString('ascii',0,4)!==(r.id===8?'RIFF':'OggS'))throw Error('Invalid recording');
   await writeFile(out+'/'+file,data);
   found[r.id]=file;
   console.log('Animal recording:',r.key,data.length);
