@@ -1,0 +1,6 @@
+<resources>
+    <style name="GardenTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#2a4f23</item>
+        <item name="android:colorBackground">#2a4f23</item>
+    </style>
+</resources>

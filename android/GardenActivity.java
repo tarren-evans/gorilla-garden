@@ -25,6 +25,7 @@ public final class GardenActivity extends Activity implements InputManager.Input
         super.onCreate(state);
         inputs = getSystemService(InputManager.class);
         game = new WebView(this);
+        game.setBackgroundColor(0xff2a4f23);
         setContentView(game);
         game.setFocusableInTouchMode(true);
         game.requestFocus();

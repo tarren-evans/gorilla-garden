@@ -1025,9 +1025,17 @@ function initialize() {
     console.info('[Gorilla Garden] Pixel ratio:', renderer.getPixelRatio());
 }
 
+const boot = document.getElementById('garden-boot');
 try {
     initialize();
+    // Keep the splash over the canvas until the menu has painted.
+    if (boot) requestAnimationFrame(() => requestAnimationFrame(() => {
+        boot.classList.add('ready');
+        boot.addEventListener('transitionend', () => boot.remove(), { once: true });
+        setTimeout(() => boot.remove(), 250);
+    }));
 } catch (error) {
+    boot?.remove();
     console.error('[Gorilla Garden]', error);
 
     app.textContent = 'The garden could not load. Please refresh.';
