@@ -32,7 +32,7 @@ for(let x=g.minX;x<=g.maxX;x+=1) for(let z=g.minZ;z<=g.maxZ;z+=1){
 assert.ok(roads>100&&dirt>100);
 console.log(`Countryside surface: ${roads} road and ${dirt} dirt sample points; reserved grid protected PASS`);
 
-import { vegetationLayout } from '../src/world/countryside-vegetation-layout.js';
+import { vegetationLayout,vergeLayout } from '../src/world/countryside-vegetation-layout.js';
 const plants=vegetationLayout(); assert.deepEqual(plants,vegetationLayout());
 assert.ok(plants.length>50 && plants.length<700);
 for(const p of plants) {
@@ -71,3 +71,11 @@ assert.equal(cloudLayout().length,18);
 for(const c of cloudLayout()) {assert.ok(c.y>=24 && c.y<=36);assert.ok(c.size>0);for(let t=0;t<1000;t+=3) assert.ok(Math.abs(cloudX(c.x,t))<=100);}
 assert.ok(SKY.fogNear<SKY.fogFar && SKY.fogFar<150);
 console.log('Sky layout: 18 deterministic cloud clusters; bounded drift and fog range PASS');
+
+const verge=vergeLayout();
+assert.deepEqual(verge,vergeLayout());
+assert.ok(verge.length>100);
+for(const [x,,z,w,,d] of verge){
+    assert.ok(z+d < -12 || z-d>WORLD_BOUNDS.maxZ || x+w < -12 || x-w>WORLD_BOUNDS.maxX);
+    if(z< -12)assert.ok(Math.abs(x-6)>w+1.5);
+}

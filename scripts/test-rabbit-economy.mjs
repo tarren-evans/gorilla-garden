@@ -5,7 +5,7 @@ let open=false;
 const a=createRabbitGameplay({resources,isUnlocked:()=>open}),id='rabbit-carrot-bed-1';
 assert.equal(a.plant(id),false);assert.equal(a.care('clover'),false);assert.equal(a.sell(1),0);
 open=true;assert.equal(a.plant(id),true);assert.equal(a.water(id),true);a.advance(20);assert.equal(a.harvest(id),true);
-assert.equal(resources.carrots,2);assert.equal(resources.seeds,1);assert.equal(resources.harvested,2);
+assert.equal(resources.carrots,2);assert.equal(resources.seeds,2);assert.equal(resources.harvested,2);
 assert.equal(a.care('clover'),true);assert.equal(a.care('clover'),false);assert.equal(resources.carrots,1);assert.equal(resources.water,3);
 a.advance(59);assert.equal(a.complete('clover'),false);assert.equal(a.sell(1),0);
 const saved=a.snapshot();assert.ok(validateRabbitSave(saved,true));assert.equal(validateRabbitSave(saved,false),false);

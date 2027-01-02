@@ -21,6 +21,6 @@ for(let t=0;t<72;t+=.1)for(const [i,r] of residents.entries()){
  const p=pigRoute(r,i,t);assert.deepEqual(p,pigRoute(r,i,t));assert.equal(overlappingFootprints(area(p.x,p.z,.8),obstacles).length,0);
  for(const [j,o] of residents.entries())if(j>i){const q=pigRoute(o,j,t);assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.9);}
 }
-assert.equal(getFarmProgression(9).cost,850);assert.equal(getFarmProgression(9).objectives[0].target,25);
+assert.equal(getFarmProgression(9).cost,300);assert.equal(getFarmProgression(9).objectives[0].target,25);
 assert.equal(getFarmProgression(10).nextFarmId,11);
 console.log('Pig Farm: six residents, three planned connections, clear station access and unchanged progression PASS');

@@ -1,3 +1,5 @@
+import {sellingCrate} from './selling-crate.js';
+import {closeGable} from './carpentry.js';
 import * as THREE from 'three';
 import {createGarden} from './garden.js';
 import {getGardenMaterial} from './materials.js';
@@ -24,10 +26,6 @@ function sign(parent,text,x,y,z,w,h,facing=1){
     const map=textMap(text);if(!map)return;
     const face=new THREE.Mesh(new THREE.PlaneGeometry(w*.96,h*.9),new THREE.MeshBasicMaterial({map}));
     face.position.set(x,y,z+facing*.042);face.rotation.y=facing===1?0:Math.PI;parent.add(face);
-}
-function nameLabel(parent,text){
-    const map=textMap(text,256,80);if(!map)return;
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true}));s.name='resident-name';s.scale.set(1.27,.4,1);s.position.y=1.92;parent.add(s);
 }
 let heartTexture;
 function heartMap(){
@@ -57,6 +55,7 @@ function shelter(parent,s,layout){
   box(g,side*3.44,1.45,1.60,.19,2.36,.19,trim);
   const roof=box(g,side*1.78,2.85,0,3.58,.16,3.64,0x587a47,'paint');roof.rotation.z=-side*.14;
  }
+    closeGable(g,7,3.37,2.55,2.61,3.09);
  box(g,0,3.12,0,.22,.14,3.62,dark);
  box(g,0,2.52,1.62,6.94,.36,.16,trim);
  sign(g,'SHEEP SHELTER',0,2.53,1.72,3.7,.34);
@@ -78,6 +77,7 @@ function shop(parent,s){
   box(g,side*1.94,1.48,1.38,.18,2.3,.18,trim);
   const roof=box(g,side*1.03,2.79,0,2.12,.15,3.22,0x79914c,'paint');roof.rotation.z=-side*.14;
  }
+    closeGable(g,4,2.93,2.58,2.66,2.92);
  box(g,0,.76,.87,4.02,.85,.87,wood);box(g,0,1.22,.87,4.11,.14,1.03,trim);
  for(const x of [-1.3,0,1.3]){
   box(g,x,1.42,.81,.73,.28,.63,0xab8141);
@@ -125,7 +125,7 @@ function wildflowers(parent,layout){
  const g=new THREE.Group();g.name='Meadow wildflowers';parent.add(g);
  const colors=[0xf5a9d0,0xf4e7a2,0xe2c6f0,0xfff6e1];
  for(const p of sheepFlowerSites(layout)){
-  box(g,p.x,.10+p.height/2,p.z,.035,p.height,.035,0x478641,'leaf');
+  mesh(g,oval,0x478641,[p.x,.10+p.height/2,p.z],[.021,p.height*.56,.021],'leaf');
   mesh(g,oval,colors[p.color],[p.x,.1+p.height,p.z],[.105,.045,.105],null,'wildflower');
   mesh(g,oval,0xf6cf4c,[p.x,.13+p.height,p.z],[.042,.03,.042],null,'flower-center');
  }
@@ -137,12 +137,12 @@ export function createSheepFarm(parent,{pigPreview=false}={}){
  garden.group.name='Farm 09 - Sheep Meadow';garden.group.position.set(tile.x,0,tile.z);
  const find=id=>layout.structures.find(s=>s.id===id);
  const {group:sheepShelter,stalls}=shelter(garden.group,find('sheep-shelter'),layout);
- const farmShop=shop(garden.group,find('sheep-shop')),feeder=trough(garden.group,find('sheep-feeder'),false),waterStation=trough(garden.group,find('sheep-water'),true);
+ const farmShop=sellingCrate(garden.group,9,find('sheep-shop')),feeder=trough(garden.group,find('sheep-feeder'),false),waterStation=trough(garden.group,find('sheep-water'),true);
  const flowers=wildflowers(garden.group,layout);
  const residents=new Map(),careHearts=new Map(),flock=new THREE.Group();flock.name='Permanent sheep residents';garden.group.add(flock);
  for(const [index,site] of layout.residents.entries()){
   const group=new THREE.Group();group.name='resident-'+site.id;flock.add(group);
-  const model=createSheepModel(site.id);model.setFleece(0);group.add(model.root);nameLabel(group,site.name);
+  const model=createSheepModel(site.id);model.setFleece(0);group.add(model.root);
   const sleepZ=sleepSymbols(group,site.id);
   residents.set(site.id,{site,index,group,model,sleepZ,resting:false});careHearts.set(site.id,makeHearts(flock,site.id));
  }

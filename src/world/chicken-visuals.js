@@ -1,3 +1,4 @@
+import {fitCollar} from './collars.js';
 import * as THREE from 'three';
 import { getChickenResident } from '../data/chicken-residents.js';
 import { createChickenPlumage } from './chicken-plumage.js';
@@ -92,6 +93,7 @@ export function createChickenModel(id,{scale=.76}={}){
     }
     // A whole head/neck rig pivots about the shoulder during pecking.
     const head=new THREE.Group();head.name='head-rig';head.position.set(0,1.00,.27);rig.add(head);
+ fitCollar(head,resident,.069*form.neck,.12,.272,.284,.135);
     mesh(head,sphere,neckMat,[0,.15*form.neck,.12],[.27,.38*form.neck,.28],'neck');
     const hy=.43*form.neck,hz=.27;
     mesh(head,sphere,neckMat,[0,hy,hz],[.235,.25,.24],'head');

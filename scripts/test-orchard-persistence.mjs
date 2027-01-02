@@ -1,3 +1,4 @@
+import {earnCarrotCredits} from './carrot-funding.mjs';
 import assert from 'node:assert/strict';
 import { createFarmingState, validateOrchardSave,validateFarmingSave,validateBerrySave,validateVegetableSave } from '../src/gameplay/farming.js';
 import { createAdventureStore,getOfflineSeconds } from '../src/data/adventure-save.js';
@@ -18,7 +19,7 @@ const storage=createMemoryStorage();
 const store=createAdventureStore({storage,now:()=>now,validate});
 const payload=(farming,unlockedFarms,collections={unseen:[]})=>({farming,unlockedFarms,collections,player:{x:60,z:0},camera:{mode:'overhead',yaw:0,pitch:0}});
 // Earn the credits with normal transactions, then 15 berries through five real harvests.
-for(let i=0;i<3;i++){assert.equal(state.plant('test'),true);assert.equal(state.waterPlot('test'),true);state.update(86400);assert.equal(state.harvest('test'),true);assert.equal(state.sellGoldenCarrots(1),100);}
+earnCarrotCredits(state,'test',300);
 const bed='farm-3-plot-1';
 assert.equal(state.berryEconomy.transact('strawberry','buy'),20);
 assert.equal(state.berryGameplay.interact(bed),'plant');
@@ -31,7 +32,7 @@ assert.equal(state.restoreSave(old.farming),true);
 assert.equal(state.orchardGameplay.transact('apple','buy'),0);
 assert.equal(state.developerTick({growth:true}),false);
 assert.equal(evaluateExpansion(3,{berries:state.berryStock('strawberry').harvested},state.snapshot().coins).eligible,true);
-assert.equal(state.spendExpansion(175),true);
+assert.equal(state.spendExpansion(100),true);
 // Save-before-world-commit, as the live purchase does.
 const pending=state.exportSave({orchardUnlocked:true});
 assert.equal(validateOrchardSave(pending.orchard,true),true);

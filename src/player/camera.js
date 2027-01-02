@@ -54,7 +54,7 @@ export function createCameraSystem({
     function recenterOnPlayer() {
         followFocus.set(
             player.position.x,
-            0,
+            player.position.y,
             player.position.z
         );
 
@@ -101,7 +101,7 @@ export function createCameraSystem({
     }
 
     function update(delta = 0) {
-        limbs.update(mode === 'first-person', yaw);
+        if (mode === 'overhead') limbs.update(false, firstPerson, pitch);
         if (mode === 'overhead') {
             if (followPlayer) {
                 const dt = Number.isFinite(delta)
@@ -129,6 +129,7 @@ export function createCameraSystem({
 
                     const scale = travel / distance * blend;
 
+                    followFocus.y = player.position.y;
                     followFocus.x += dx * scale;
                     followFocus.z += dz * scale;
 
@@ -160,6 +161,7 @@ export function createCameraSystem({
 
         firstPerson.lookAt(target);
         firstPerson.updateMatrixWorld();
+        limbs.update(true, firstPerson, pitch);
     }
 
     function resize(width, height) {

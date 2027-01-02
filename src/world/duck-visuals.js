@@ -1,3 +1,5 @@
+import {getSurfaceTexture} from './materials.js';
+import {fitCollar} from './collars.js';
 import * as THREE from 'three';
 import {getDuckResident} from '../data/duck-residents.js';
 export const DUCK_POSES=Object.freeze(['idle','walk','swim','dabble']);
@@ -9,6 +11,7 @@ export function createDuckModel(id,{scale=1}={}){
     root.userData={residentId:id,residentName:resident.name,permanent:true};root.scale.setScalar(scale);
     const mats=[],mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.83});mats.push(m);return m;};
     const body=mat(a.body),wing=mat(a.wing),neck=mat(a.neck),bill=mat(a.bill),feet=mat(0xd4934d),dark=mat(0x292724),glint=mat(0xfff8e8);
+ for(const material of [body,wing,neck])material.map=getSurfaceTexture('feathers');
     function mesh(parent,g,m,p,s,name){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.name=name;parent.add(o);return o;}
     const rig=new THREE.Group();root.add(rig);
     mesh(rig,sphere,body,[0,.56,-.06],[.42,.34,.65],'body');
@@ -18,6 +21,7 @@ export function createDuckModel(id,{scale=1}={}){
         for(let i=0;i<3;i++)mesh(rig,smaller,body,[sign*.415,.57+i*.055,-.27-i*.065],[.024,.047,.16],'wing-feather');
     }
     const head=new THREE.Group();head.position.set(0,.67,.32);rig.add(head);
+ fitCollar(head,resident,.181,.06,.21,.227,.08);
     mesh(head,sphere,neck,[0,.20,.06],[.205,.32,.22],'neck');
     mesh(head,sphere,a.pattern==='pied'?wing:body,[0,.43,.15],[.25,.235,.25],'head');
     mesh(head,sphere,bill,[0,.36,.40],[.19,.064,.23],'flat-bill');

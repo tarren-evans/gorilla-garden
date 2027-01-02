@@ -46,7 +46,7 @@ export function createChickenPlumage(appearance,region,size=128){
             color=mix(base,accent,light*smooth(.12,.62,feather));
             if(region==='tail')color=mix(color,dark,.32*smooth(-.2,.8,waves));
         }
-        const shading=.91+.13*feather+grain;
+        const shading=.89+.16*feather+grain+.031*Math.cos(2*Math.PI*(x*17/cols+y*29/rows+feather));
         const i=(y*cols+x)*4;
         for(let c=0;c<3;c++)pixels[i+c]=Math.round(clamp(color[c]*shading,0,255));
         pixels[i+3]=255;

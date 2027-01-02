@@ -3,7 +3,7 @@ import {getFarmDefinition} from '../data/farms.js';
 import {getLevelConfig} from '../data/levels.js';
 import {farmFenceOpenings} from './fence-layout.js';
 import {RABBIT_RESIDENTS} from '../data/rabbit-residents.js';
-export function rabbitFarmLayout({berryShortcut=false,sheepPreview=false}={}){
+export function rabbitFarmLayout({berryShortcut=false,sheepPreview=false,tropicalShortcut=false}={}){
  const tile=getFarmTile(8),definition=getFarmDefinition(8),base=getLevelConfig(1);
  const stations={shop:{x:-7.5,z:8},hutch:{x:7.5,z:8},feeder:{x:-9,z:3.5},water:{x:9,z:3.5}};
  const level={...base,id:8,name:definition.name,world:{...base.world,plotRows:2,plotColumns:2,spawnX:9,spawnZ:0},stations};
@@ -20,7 +20,7 @@ export function rabbitFarmLayout({berryShortcut=false,sheepPreview=false}={}){
  const residents=RABBIT_RESIDENTS.map((r,i)=>({id:r.id,name:r.name,x:sites[i][0],z:sites[i][1],stallId:'rabbit-stall-'+(i+1)}));
  const stalls=residents.map((r,i)=>({id:r.stallId,residentId:r.id,x:stations.hutch.x+(i-2.5)*.84,z:7.8}));
  const approaches={shop:{x:-7.5,z:5.7},hutch:{x:7.5,z:5.7},feeder:{x:-9,z:1.9},water:{x:9,z:1.9},...Object.fromEntries(beds.map(b=>[b.id,{x:b.x,z:b.z+2.2}]))};
- return {tile,definition,level,structures,beds,obstacles,residents,stalls,approaches,openings:farmFenceOpenings(8,[7,...(berryShortcut?[3]:[]),...(sheepPreview?[9]:[])])};
+ return {tile,definition,level,structures,beds,obstacles,residents,stalls,approaches,openings:farmFenceOpenings(8,[7,...(berryShortcut?[3]:[]),...(sheepPreview?[9]:[]),...(tropicalShortcut?[13]:[])])};
 }
 export function rabbitRoute(site,index,seconds){
  if(!Number.isFinite(seconds)||seconds<0||!Number.isInteger(index)||index<0)throw new RangeError('Invalid rabbit route');

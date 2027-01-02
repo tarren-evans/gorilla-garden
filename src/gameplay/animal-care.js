@@ -1,3 +1,4 @@
+import {supplyPrice} from './market-price.js';
 // Shared, renderer-independent care cycle. Residents are permanent; a missed cycle never removes one.
 // Shared strict persistence; locked farms must not contain animal state.
 const valid=n=>Number.isSafeInteger(n)&&n>=0;
@@ -57,17 +58,17 @@ export function createAnimalCare({residents,settings,inventory,resources,isUnloc
         inventory.produce+=yieldPerCycle;inventory.collected+=yieldPerCycle;
         s.stage='waiting';s.elapsed=0;return true;
     }
-    function quote(action,quantity=1){
+    function quote(action,quantity=1,jefe=false){
         if(!unlocked()||!positive(quantity)||!['buyFeed','sellProduce'].includes(action)||
             !stockValid(inventory,feedCapacity)||!ledgerValid())return 0;
-        const value=quantity*(action==='buyFeed'?feedCost:eggSaleValue);
+        const value=quantity*(action==='buyFeed'?supplyPrice(feedCost,jefe):eggSaleValue);
         if(!positive(value))return 0;
         if(action==='buyFeed')return quantity<=feedCapacity-inventory.feed&&resources.coins>=value&&valid(resources.totalSpent+value)?value:0;
         return quantity<=inventory.produce&&valid(inventory.sold+quantity)&&
             valid(resources.coins+value)&&valid(resources.totalEarned+value)?value:0;
     }
-    function transact(action,quantity=1){
-        const value=quote(action,quantity);if(!value)return 0;
+    function transact(action,quantity=1,jefe=false){
+        const value=quote(action,quantity,jefe);if(!value)return 0;
         if(action==='buyFeed'){inventory.feed+=quantity;resources.coins-=value;resources.totalSpent+=value;}
         else{inventory.produce-=quantity;inventory.sold+=quantity;resources.coins+=value;resources.totalEarned+=value;}
         return value;

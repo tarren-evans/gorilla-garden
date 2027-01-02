@@ -7,7 +7,7 @@ import {getCropVisualState} from '../gameplay/crop-visual-state.js';
 export function createCarrotVisualFactory(){
     const soilMaterial=getGardenMaterial(0x50321e,'wetSoil');
     const leafMaterial=getGardenMaterial(0x43a83e,'leaf');
-    const carrotMaterial=new THREE.MeshLambertMaterial({color:0xf28a26});
+    const carrotMaterial=getGardenMaterial(0xf28a26,'fruit');
     const goldenMaterial=new THREE.MeshLambertMaterial({color:0xffd447,emissive:0xc88708,emissiveIntensity:.35});
     const sparkleMaterial=new THREE.MeshBasicMaterial({color:0xfff3a0});
     const seedMaterial=new THREE.MeshLambertMaterial({color:0xd9bd75});

@@ -1,39 +1,44 @@
 import * as THREE from 'three';
 
-// Camera-facing presentation only; the original walking rig remains authoritative.
+// The separate view model only shares meshes with the walking rig. The camera
+// looks down -Z. Keep wrists near the bottom, even on a tall phone screen.
 export function createFirstPersonLimbs(player, avatar) {
     const rig = avatar.getObjectByName('Walk Rig');
     if (!rig) throw new Error('Missing walking rig');
     const root = new THREE.Group();
     root.name = 'First Person Limbs';
     root.visible = false;
-    const pairs = ['Left Hip', 'Right Hip', 'Left Shoulder', 'Right Shoulder'].map(name => {
+    root.layers.set(1);
+    const arms = ['Left Shoulder', 'Right Shoulder'].map((name, i) => {
         const source = rig.getObjectByName(name);
-        if (!source) throw new Error(`Missing limb: ${name}`);
+        if (!source) throw new Error('Missing shoulder');
         const limb = source.clone(true);
-        const arm = name.endsWith('Shoulder');
-        limb.position.z += 0.24;
-        if (arm) {
-            limb.position.x *= 0.76;
-            limb.position.y += 0.10;
-        }
-        limb.traverse(object => {
-            object.layers.set(1);
-            if (object.isMesh) object.castShadow = false;
+        limb.traverse(node => {
+            node.layers.set(1);
+            node.castShadow = false;
         });
         root.add(limb);
-        return { source, limb, arm };
+        return {source,limb,side:i===0?-1:1};
     });
-    root.layers.set(1);
     player.add(root);
-    function update(active, yaw) {
-        root.visible = active;
-        if (!active) return;
-        root.rotation.y = yaw;
-        root.position.y = rig.position.y;
-        for (const { source, limb, arm } of pairs) {
-            limb.rotation.x = source.rotation.x * (arm ? 0.65 : 1) - (arm ? 0.85 : 0);
+    function update(active, camera, pitch) {
+        const lower = THREE.MathUtils.smoothstep(-pitch, .14, .56);
+        root.visible = active && lower < 1;
+        if (!root.visible) return;
+        root.position.copy(camera.position).sub(player.position);
+        root.quaternion.copy(camera.quaternion);
+        const halfHeight = .37 * Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+        const scale = .265 * Math.min(1,camera.aspect);
+        for (const {source,limb,side} of arms) {
+            const swing = source.rotation.x;
+            limb.scale.setScalar(scale);
+            limb.rotation.set(1.84 + swing*.085, side*.21, 0, 'YXZ');
+            limb.position.set(
+                side*(halfHeight*camera.aspect*.62 + scale*.14),
+                -halfHeight*(.96+.61*lower) - scale*.176 + swing*.011,
+                -.37+scale*.62
+            );
         }
     }
-    return Object.freeze({ update });
+    return Object.freeze({update});
 }

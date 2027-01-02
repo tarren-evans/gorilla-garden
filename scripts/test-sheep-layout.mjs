@@ -28,6 +28,6 @@ for(let t=0;t<120;t+=.12)for(const [i,r] of residents.entries()){
 const h=obstacles.find(o=>o.id==='sheep-shelter');
 for(const s of stalls){assert.ok(tile.x+s.x-.49>h.minX&&tile.x+s.x+.49<h.maxX);assert.ok(tile.z+s.z>h.minZ&&tile.z+s.z<h.maxZ);}
 const entry=getFarmProgression(8),exit=getFarmProgression(9);
-assert.equal(entry.nextFarmId,9);assert.equal(entry.cost,700);assert.deepEqual(entry.objectives.map(o=>[o.key,o.target]),[['carrots',20],['rabbitCare',10]]);
-assert.equal(exit.nextFarmId,10);assert.equal(exit.cost,850);assert.deepEqual(exit.objectives.map(o=>[o.key,o.target]),[['wool',25]]);
+assert.equal(entry.nextFarmId,9);assert.equal(entry.cost,250);assert.deepEqual(entry.objectives.map(o=>[o.key,o.target]),[['carrots',20],['rabbitCare',10]]);
+assert.equal(exit.nextFarmId,10);assert.equal(exit.cost,300);assert.deepEqual(exit.objectives.map(o=>[o.key,o.target]),[['wool',25]]);
 console.log('Sheep Meadow: all four reserved connections, six bounded roaming routes, shelter sockets, clear care approaches and unchanged progression PASS');

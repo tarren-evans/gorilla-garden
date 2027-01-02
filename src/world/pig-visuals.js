@@ -1,3 +1,5 @@
+import {getSurfaceTexture} from './materials.js';
+import {fitCollar} from './collars.js';
 import * as THREE from 'three';
 import {getPigResident} from '../data/pig-residents.js';
 import {makePigCoatPixels} from './pig-plumage.js';
@@ -10,11 +12,16 @@ export function createPigModel(id,{scale=1}={}){
  root.userData={residentId:id,residentName:resident.name,permanent:true};
  const mats=[],mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.9});mats.push(m);return m;};
  const coat=mat(a.coat),accent=mat(a.accent),hoof=mat(0x675355),eye=mat(0x292328),white=mat(0xfff9ed),nostril=mat(0x885b5c);
+ for(const material of [coat,accent])material.map=getSurfaceTexture('coat');
  function mesh(parent,g,m,p,s,name){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.name=name;parent.add(o);return o;}
  const torso=new THREE.Group();root.add(torso);
  let bodyMaterial=coat,coatTexture=null;
  if(id==='spot'){
   coatTexture=new THREE.DataTexture(makePigCoatPixels(a.coat,a.accent),128,128,THREE.RGBAFormat);
+  const grain=getSurfaceTexture('coat').image.data;
+  const pixels=coatTexture.image.data;
+  for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++)pixels[i+c]*=grain[i]/255;
+  coatTexture.magFilter=THREE.LinearFilter;coatTexture.minFilter=THREE.LinearMipmapLinearFilter;coatTexture.generateMipmaps=true;
   coatTexture.colorSpace=THREE.SRGBColorSpace;coatTexture.needsUpdate=true;
   bodyMaterial=mat(0xffffff);bodyMaterial.map=coatTexture;
  }
@@ -28,6 +35,7 @@ export function createPigModel(id,{scale=1}={}){
  }
  const openEyes=[],closedEyes=[];
  const head=new THREE.Group();head.position.set(0,.70,.46);torso.add(head);
+ fitCollar(head,resident,.006,-.01,.314,.29,.86);
  mesh(head,sphere,coat,[0,.05,.05],[.31,.28,.28],'head');
  mesh(head,sphere,accent,[0,-.035,.33],[.23,.16,.13],'snout');
  for(const x of [-.085,.085])mesh(head,small,nostril,[x,-.035,.445],[.035,.045,.018],'nostril');

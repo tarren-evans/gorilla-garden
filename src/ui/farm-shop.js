@@ -1,3 +1,6 @@
+import {tropicalShopMarkup,jungleUnlockMarkup} from './tropical-shop.js';
+import {dairyShopMarkup} from './dairy-shop.js';
+import {horseShopMarkup} from './horse-shop.js';
 import {pigShopMarkup} from './pig-shop.js';
 import {sheepShopMarkup} from './sheep-shop.js';
 import { rabbitShopMarkup } from './rabbit-shop.js';
@@ -38,6 +41,9 @@ export function createFarmShopUI({
     getDuckOffers=()=>[], duckNearby=()=>false, duckTransact=()=>0,
     rabbitNearby=()=>false, rabbitTransact=()=>0,
     sheepNearby=()=>false, sheepTransact=()=>0,
+    dairyNearby=()=>false, dairyTransact=()=>0,
+    getTropicalOffers=()=>[], tropicalNearby=()=>false, tropicalTransact=()=>0,
+    horseNearby=()=>false, horseTransact=()=>0,
     pigNearby=()=>false, pigTransact=()=>0,
     seedCapacity,
     onChange,
@@ -205,7 +211,7 @@ export function createFarmShopUI({
     berryCards.className='farm-shop-grid'; berryCards.hidden=true;
     overlay.querySelector('.farm-shop-grid').after(berryCards);
     const annualGrid=overlay.querySelector('.farm-shop-grid');
-    let berryMode=false, orchardMode=false, pumpkinMode=false, chickenMode=false, duckMode=false, rabbitMode=false, sheepMode=false, pigMode=false, berrySignature='';
+    let berryMode=false, orchardMode=false, pumpkinMode=false, chickenMode=false, duckMode=false, rabbitMode=false, sheepMode=false, tropicalMode=false, horseMode=false, dairyMode=false, pigMode=false, berrySignature='';
     let opened = false;
     let previousFocus = null;
 
@@ -223,10 +229,28 @@ export function createFarmShopUI({
         const annualExpansion=annualGrid.querySelector('.farm-shop-expansion');
         annualExpansion.hidden=expansion.farmId>2;
         setText(annualExpansion.querySelector('h3'), expansion.nextFarmId===3?'Next Farm: Berry Garden':'Next Farm: Vegetable Patch');
+        if(tropicalMode){
+            setText(elements.coins,String(inventory.coins));
+            const offers=getTropicalOffers(),next=getExpansion(13),signature=JSON.stringify([inventory.coins,offers,next]);
+            if(signature!==berrySignature){berryCards.innerHTML=tropicalShopMarkup(offers)+jungleUnlockMarkup(next);berrySignature=signature;}
+            return;
+        }
+        if (horseMode) {
+            setText(elements.coins,String(inventory.coins));
+            const stock=state.horseStock(),next=getExpansion(12),signature=JSON.stringify([inventory.coins,stock,next]);
+            if(signature!==berrySignature){berryCards.innerHTML=horseShopMarkup(stock,inventory,next);berrySignature=signature;}
+            return;
+        }
+        if (dairyMode) {
+            setText(elements.coins,String(inventory.coins));
+            const stock=state.dairyStock(),next=getExpansion(11),signature=JSON.stringify([inventory.coins,stock,next]);
+            if(signature!==berrySignature){berryCards.innerHTML=dairyShopMarkup(stock,inventory,next);berrySignature=signature;}
+            return;
+        }
         if (pigMode) {
             setText(elements.coins,String(inventory.coins));
-            const stock=state.pigStock(),signature=JSON.stringify([inventory.coins,stock]);
-            if(signature!==berrySignature){berryCards.innerHTML=pigShopMarkup(stock,inventory);berrySignature=signature;}
+            const stock=state.pigStock(),next=getExpansion(10),signature=JSON.stringify([inventory.coins,stock,next]);
+            if(signature!==berrySignature){berryCards.innerHTML=pigShopMarkup(stock,inventory,next);berrySignature=signature;}
             return;
         }
         if (sheepMode) {
@@ -315,6 +339,7 @@ export function createFarmShopUI({
         buttons['sell-one'].disabled =
             inventory.carrots < 1;
 
+        buttons['sell-golden'].hidden=elements['golden-carrots'].parentElement.hidden=!inventory.goldenCarrots;
         buttons['sell-golden'].disabled =
             inventory.goldenCarrots < 1;
 
@@ -327,7 +352,7 @@ export function createFarmShopUI({
         if (sellAll.getAttribute('aria-label') !== allLabel) {
             sellAll.setAttribute('aria-label', allLabel);
             sellAll.classList.add('shop-visual-action');
-            sellAll.innerHTML = `<span>Sell All</span>${itemIconMarkup('carrot')}${itemIconMarkup('goldenCarrot')}<span class="shop-action-price">${itemIconMarkup('credits')}${total}</span>`;
+            sellAll.innerHTML = `<span>Sell All</span>${itemIconMarkup('carrot')}${inventory.goldenCarrots?itemIconMarkup('goldenCarrot'):''}<span class="shop-action-price">${itemIconMarkup('credits')}${total}</span>`;
         }
 
         const objective = expansion.objectives[0];
@@ -379,10 +404,10 @@ export function createFarmShopUI({
     }
 
     function open(mode) {
-        if (opened || (mode==='berry' && !berryNearby()) || (mode==='orchard' && !orchardNearby()) || (mode==='pumpkin' && !pumpkinNearby()) || (mode==='chicken' && !chickenNearby()) || (mode==='duck' && !duckNearby()) || (mode==='rabbit' && !rabbitNearby()) || (mode==='sheep' && !sheepNearby()) || (mode==='pig' && !pigNearby())) return false;
-        pigMode=mode==='pig'; sheepMode=mode==='sheep'; rabbitMode=mode==='rabbit'; duckMode=mode==='duck'; chickenMode=mode==='chicken'; pumpkinMode=mode==='pumpkin'; orchardMode=mode==='orchard'; berryMode=mode==='berry'||orchardMode||pumpkinMode||chickenMode||duckMode||rabbitMode||sheepMode||pigMode; berryCards.hidden=!berryMode; annualGrid.hidden=berryMode;
-        overlay.querySelector('.farm-shop-heading h2').textContent=pigMode?'Pig Shop':sheepMode?'Sheep Shop':rabbitMode?'Rabbit Shop':duckMode?'Duck Shop':chickenMode?'Chicken Shop':pumpkinMode?'Pumpkin Shop':orchardMode?'Fruit Stand':berryMode?'Berry Shop':'Farm Shop';
-        overlay.querySelector('.farm-shop-heading small').textContent=pigMode?'PIG FARM':sheepMode?'SHEEP MEADOW':rabbitMode?'RABBIT GARDEN':duckMode?'DUCK POND':chickenMode?'CHICKEN FARM':pumpkinMode?'PUMPKIN PATCH':orchardMode?'FRUIT ORCHARD':berryMode?'BERRY GARDEN':'MY FIRST GARDEN';
+        if (opened || (mode==='berry' && !berryNearby()) || (mode==='orchard' && !orchardNearby()) || (mode==='pumpkin' && !pumpkinNearby()) || (mode==='chicken' && !chickenNearby()) || (mode==='duck' && !duckNearby()) || (mode==='rabbit' && !rabbitNearby()) || (mode==='sheep' && !sheepNearby()) || (mode==='tropical' && !tropicalNearby()) || (mode==='horse' && !horseNearby()) || (mode==='dairy' && !dairyNearby()) || (mode==='pig' && !pigNearby())) return false;
+        tropicalMode=mode==='tropical'; horseMode=mode==='horse'; dairyMode=mode==='dairy'; pigMode=mode==='pig'; sheepMode=mode==='sheep'; rabbitMode=mode==='rabbit'; duckMode=mode==='duck'; chickenMode=mode==='chicken'; pumpkinMode=mode==='pumpkin'; orchardMode=mode==='orchard'; berryMode=mode==='berry'||orchardMode||pumpkinMode||chickenMode||duckMode||rabbitMode||sheepMode||pigMode||dairyMode||horseMode||tropicalMode; berryCards.hidden=!berryMode; annualGrid.hidden=berryMode;
+        overlay.querySelector('.farm-shop-heading h2').textContent=tropicalMode?'Fruit Shop':horseMode?'Ranch Shop':dairyMode?'Dairy Shop':pigMode?'Pig Shop':sheepMode?'Sheep Shop':rabbitMode?'Rabbit Shop':duckMode?'Duck Shop':chickenMode?'Chicken Shop':pumpkinMode?'Pumpkin Shop':orchardMode?'Fruit Stand':berryMode?'Berry Shop':'Farm Shop';
+        overlay.querySelector('.farm-shop-heading small').textContent=tropicalMode?'TROPICAL GARDEN':horseMode?'HORSE RANCH':dairyMode?'DAIRY FARM':pigMode?'PIG FARM':sheepMode?'SHEEP MEADOW':rabbitMode?'RABBIT GARDEN':duckMode?'DUCK POND':chickenMode?'CHICKEN FARM':pumpkinMode?'PUMPKIN PATCH':orchardMode?'FRUIT ORCHARD':berryMode?'BERRY GARDEN':'MY FIRST GARDEN';
         for(const id of ['seeds','carrots','golden-carrots']) elements[id].parentElement.hidden=berryMode;
         berrySignature='';
 
@@ -499,7 +524,51 @@ export function createFarmShopUI({
     }
 
     berryCards.addEventListener('click',event=>{
+        if(tropicalMode){
+            const unlock=event.target.closest('button[data-jungle-unlock]');
+            if(unlock){
+                if(!opened||document.hidden||unlock.disabled||!tropicalNearby()||!getExpansion(13).eligible)return;
+                const changed=onExpand(13);
+                if(!changed)setText(elements.feedback,'Purchase could not be saved. Try again.');
+                refresh();return;
+            }
+        }
+        if(horseMode){
+            const unlock=event.target.closest('button[data-tropical-unlock]');
+            if(unlock){
+                if(!opened||document.hidden||unlock.disabled||!horseNearby()||!getExpansion(12).eligible)return;
+                const changed=onExpand(12);
+                setText(elements.feedback,changed?'Tropical Garden unlocked!':'Purchase could not be saved. Try again.');
+                refresh();if(changed)onTransaction();return;
+            }
+            const button=event.target.closest('button[data-horse-action][data-quantity]');
+            if(!opened||document.hidden||!button||button.disabled||!horseNearby())return;
+            const result=horseTransact(button.dataset.horseAction,Number(button.dataset.quantity));
+            setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
+            refresh();return;
+        }
+        if(dairyMode){
+            const unlock=event.target.closest('button[data-horse-unlock]');
+            if(unlock){
+                if(!opened||document.hidden||unlock.disabled||!dairyNearby()||!getExpansion(11).eligible)return;
+                const changed=onExpand(11);
+                setText(elements.feedback,changed?'Horse Ranch unlocked!':'Purchase could not be saved. Try again.');
+                refresh();if(changed)onTransaction();return;
+            }
+            const button=event.target.closest('button[data-dairy-action][data-quantity]');
+            if(!opened||document.hidden||!button||button.disabled||!dairyNearby())return;
+            const result=dairyTransact(button.dataset.dairyAction,Number(button.dataset.quantity));
+            setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
+            refresh();return;
+        }
         if(pigMode){
+            const unlock=event.target.closest('button[data-dairy-unlock]');
+            if(unlock){
+                if(!opened||document.hidden||unlock.disabled||!pigNearby()||!getExpansion(10).eligible)return;
+                const changed=onExpand(10);
+                setText(elements.feedback,changed?'Dairy Farm unlocked!':'Purchase could not be saved. Try again.');
+                refresh();if(changed)onTransaction();return;
+            }
             const button=event.target.closest('button[data-pig-action][data-quantity]');
             if(!opened||document.hidden||!button||button.disabled||!pigNearby())return;
             const result=pigTransact(button.dataset.pigAction,Number(button.dataset.quantity));
@@ -573,7 +642,7 @@ export function createFarmShopUI({
         }
         const button=event.target.closest('button[data-action][data-crop]');
         if(!opened||!berryMode||document.hidden||!button||button.disabled)return;
-        const result=(pumpkinMode?pumpkinTransact:orchardMode?orchardTransact:berryTransact)(button.dataset.action,button.dataset.crop);
+        const result=(tropicalMode?tropicalTransact:pumpkinMode?pumpkinTransact:orchardMode?orchardTransact:berryTransact)(button.dataset.action,button.dataset.crop);
         setText(elements.feedback,result?'Transaction complete!':'Transaction unavailable.');
         refresh(); if(result)onTransaction();
     });

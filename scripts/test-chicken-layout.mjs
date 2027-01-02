@@ -60,7 +60,7 @@ assert.equal(evaluateExpansion(5,{largeCrops:14},350).eligible,false);
 assert.equal(evaluateExpansion(5,{largeCrops:15},349).eligible,false);
 assert.equal(evaluateExpansion(5,{largeCrops:15},350).eligible,true);
 assert.equal(getFarmProgression(6).nextFarmId,7);
-assert.equal(getFarmProgression(6).cost,450);
+assert.equal(getFarmProgression(6).cost,175);
 assert.equal(getFarmProgression(6).objectives[0].target,20);
 const another=chickenFarmLayout();layout.residents[0].x=99;assert.notEqual(another.residents[0].x,99);
 console.log('Chicken Farm: six photo-matched permanent residents, unique nests, unobstructed care approaches, gated adjacency and unchanged progression PASS');

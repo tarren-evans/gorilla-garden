@@ -1,3 +1,4 @@
+import {supplyPrice} from './market-price.js';
 import { validCropProgress } from './crop-persistence.js';
 import { interactWithCrop, plantCrop, advanceCrop, harvestCrop } from './crop-engine.js';
 import { createRenewablePlot, plantRenewable, waterRenewable, advanceRenewable, harvestRenewable } from './renewable-crop.js';
@@ -5,7 +6,8 @@ import { createRenewablePlot, plantRenewable, waterRenewable, advanceRenewable, 
 const valid = n => Number.isSafeInteger(n) && n >= 0;
 const positive = n => valid(n) && n > 0;
 const validStock = s => !!s && [s.seeds,s.produce,s.harvested,s.sold].every(valid)
-    && s.produce === s.harvested - s.sold;
+    && (s.donated===undefined||s.donated===2)
+    && s.produce === s.harvested - s.sold - (s.donated??0);
 
 // A complete owned-farm snapshot is required; locked farms cannot carry fruit state.
 export function validateCropFarmSave(data,{crops,plots,unlocked,seedCapacity=99}) {
@@ -17,7 +19,7 @@ export function validateCropFarmSave(data,{crops,plots,unlocked,seedCapacity=99}
     const established=Object.fromEntries(Object.keys(crops).map(id=>[id,0]));
     for (const [id,c] of Object.entries(crops)) {
         const v=data.inventory[id];
-        if (!Object.hasOwn(data.inventory,id) || !validStock(v) || v.seeds>seedCapacity ||
+        if (!Object.hasOwn(data.inventory,id) || !validStock(v) || (v.donated!==undefined&&id!=='banana') || v.seeds>seedCapacity ||
             v.harvested%c.yieldPerHarvest!==0) return false;
     }
     for (const p of data.plots) {
@@ -86,18 +88,19 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
         const collect=() => {
             if (!validStock(s) || !valid(s.produce+qty) || !valid(s.harvested+qty)) return false;
             s.produce += qty; s.harvested += qty;
+            if(!b.crop.renewable && s.seeds<seedCapacity)s.seeds++;
             return true;
         };
         return b.crop.renewable ? harvestRenewable(b.plot,collect) :
             harvestCrop(b.plot,collect,p=>{p.cropId=null;p.established=false;});
     }
-    function quote(id,action,quantity = 1) {
+    function quote(id,action,quantity = 1,jefe=false) {
         if (!unlocked() || !Object.hasOwn(crops,id) || !positive(quantity) ||
             !['buy','sell'].includes(action)) return 0;
         const s = inventory[id], c = crops[id];
         if (!validStock(s) || s.seeds > seedCapacity ||
             ![resources.coins,resources.totalSpent,resources.totalEarned].every(valid)) return 0;
-        const value = quantity * (action === 'buy' ? c.seedCost : c.saleValue);
+        const value = quantity * (action === 'buy' ?supplyPrice(c.seedCost,jefe): c.saleValue);
         if (!positive(value)) return 0;
         if (action === 'buy') {
             return resources.coins >= value && quantity <= seedCapacity-s.seeds &&
@@ -106,8 +109,8 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
         return s.produce >= quantity && valid(s.sold+quantity) &&
             valid(resources.coins+value) && valid(resources.totalEarned+value) ? value : 0;
     }
-    function transact(id,action,quantity = 1) {
-        const value = quote(id,action,quantity);
+    function transact(id,action,quantity = 1,jefe=false) {
+        const value=quote(id,action,quantity,jefe);
         if (!value) return 0;
         const s = inventory[id];
         if (action === 'buy') {
@@ -124,6 +127,8 @@ export function createCropFarm({ crops, plots, inventory, resources, isUnlocked,
             if (!validateCropFarmSave(data,{crops,plots,unlocked:unlocked(),seedCapacity})) return false;
             for (const id of Object.keys(crops)) {
                 const source=data?.inventory[id] ?? {seeds:0,produce:0,harvested:0,sold:0};
+                if(source.donated)inventory[id].donated=source.donated;
+                else delete inventory[id].donated;
                 for (const key of ['seeds','produce','harvested','sold']) inventory[id][key]=source[key];
             }
             for (const [id,b] of beds) {

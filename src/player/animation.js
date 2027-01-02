@@ -114,6 +114,7 @@ export function createPlayerAnimation(
     let previousZ = player.position.z;
     let phase = 0;
     let blend = 0;
+    let run = 0;
 
     function reset() {
         previousX = player.position.x;
@@ -121,6 +122,8 @@ export function createPlayerAnimation(
 
         phase = 0;
         blend = 0;
+        run = 0;
+        rig.rotation.x = 0;
 
         leftLeg.rotation.x = 0;
         rightLeg.rotation.x = 0;
@@ -160,11 +163,14 @@ export function createPlayerAnimation(
         );
 
         blend += (target - blend) * smoothing;
+        const running = THREE.MathUtils.smoothstep(speed / settings.referenceSpeed, 1, 1.8);
+        run += (running - run) * smoothing;
+        rig.rotation.x = run * .085;
 
         if (moving) {
             phase = (
                 phase +
-                distance / settings.strideLength *
+                distance / (settings.strideLength * (1 + .5 * run)) *
                 Math.PI * 2
             ) % (Math.PI * 2);
         }
@@ -174,7 +180,7 @@ export function createPlayerAnimation(
             return;
         }
 
-        const swing = Math.sin(phase) * blend;
+        const swing = Math.sin(phase) * blend * (1 + .35 * run);
 
         leftLeg.rotation.x = swing * settings.legSwing;
         rightLeg.rotation.x = -swing * settings.legSwing;

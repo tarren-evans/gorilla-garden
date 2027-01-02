@@ -25,7 +25,7 @@ export function validateRabbitSave(data,unlocked=false){
  for(const p of data.plots){if(!p||Object.keys(p).length!==3||!ids().includes(p.id)||seen.has(p.id)||!validCropProgress(p,duration))return false;seen.add(p.id);}
  return true;
 }
-export function createRabbitGameplay({resources,isUnlocked}){
+export function createRabbitGameplay({resources,isUnlocked,seedCapacity=99}){
  const keys=['seeds','water','carrots','harvested','coins','totalEarned'];
  if(typeof isUnlocked!=='function'||!keys.every(k=>count(resources[k])))throw new TypeError('Invalid shared rabbit resources');
  let fed=0,sold=0,harvested=0,completed=0;
@@ -39,7 +39,7 @@ export function createRabbitGameplay({resources,isUnlocked}){
  function water(id){if(!count(resources.water)||!waterCrop(bed(id),resources.water))return false;resources.water--;return true;}
  function harvest(id){return harvestCrop(bed(id),()=>{
   if(![resources.carrots+1,resources.harvested+1,harvested+1].every(count))return false;
-  resources.carrots++;resources.harvested++;harvested++;return true;
+  resources.carrots++;resources.harvested++;harvested++;if(resources.seeds<seedCapacity)resources.seeds++;return true;
  });}
  function advance(dt){if(!open()||!Number.isFinite(dt)||dt<0)return false;careEngine.advance(dt);for(const p of plots.values())advanceCrop(p,duration,dt);return true;}
  function quote(q){const value=q*RABBIT_CARE.compostSaleValue;return open()&&count(q)&&q>0&&q<=completed-sold&&[value,resources.coins+value,resources.totalEarned+value,sold+q].every(count)?value:0;}

@@ -31,14 +31,14 @@ function pumpkinUnit(parent,i,ripe) {
     const unit=new THREE.Group();unit.name='produce-'+(i+1);
     unit.position.set(i===0?-.73:.73,0,i===0?-.32:.32);parent.add(unit);
     const size=ripe?.64:.28;
-    mesh(unit,pumpkinShape,ripe?0xf28b24:0x6d9b39,null,0,size*.76,0,size,size*.76,size);
+    mesh(unit,pumpkinShape,ripe?0xf28b24:0x6d9b39,'fruit',0,size*.76,0,size,size*.76,size);
     const stem=mesh(unit,cylinder,0x627a35,null,0,size*1.59,0,.065,.22,.065);
     stem.rotation.z=.22;
 }
 function cornEar(parent,i,ripe,position,angle) {
     const unit=new THREE.Group();unit.name='produce-'+(i+1);unit.position.copy(position);
     unit.rotation.y=angle;parent.add(unit);
-    const cob=mesh(unit,sphere,ripe?0xf7cd43:0x93b64d,null,.14,1.24,0,.13,.37,.13);
+    const cob=mesh(unit,sphere,ripe?0xf7cd43:0x93b64d,'corn',.14,1.24,0,.13,.37,.13);
     cob.rotation.z=-.32;
     // Parted green husks frame the golden cob at ripeness.
     for(const side of [-1,1]){

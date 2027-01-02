@@ -6,7 +6,7 @@ import { CROP_STAGES, getCropVisualState } from '../gameplay/crop-visual-state.j
 const geometry = new THREE.BoxGeometry(1, 1, 1);
 const leafColors = new Set([0x9ed45a,0x579d38,0x73b947,0x8dc94c,0x367c38,0x559c3b,0x438536]);
 function material(color) {
-    return getGardenMaterial(color, color === 0x50321e ? 'wetSoil' : leafColors.has(color) ? 'leaf' : null);
+    return getGardenMaterial(color, color === 0x50321e ? 'wetSoil' : leafColors.has(color) ? 'leaf' : color===0xd94332 ? 'fruit' : null);
 }
 const stages = CROP_STAGES;
 

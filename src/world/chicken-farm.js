@@ -1,9 +1,11 @@
+import {sellingCrate} from './selling-crate.js';
+import {closeGable} from './carpentry.js';
 import * as THREE from 'three';
 import { createGarden } from './garden.js';
 import { getGardenMaterial } from './materials.js';
 import { chickenFarmLayout } from './chicken-layout.js';
 import { createChickenModel } from './chicken-visuals.js';
-import { chickenPathTiles,chickenYardPose,chickenWormState } from './chicken-yard.js';
+import { chickenYardPose,chickenWormState } from './chicken-yard.js';
 
 const cube=new THREE.BoxGeometry(1,1,1);
 const oval=new THREE.SphereGeometry(1,16,12);
@@ -46,6 +48,7 @@ function createCoop(parent,spec,layout){
         const roof=box(group,side*1.74,3.37,0,3.63,.20,4.96,0x754936,'paint','coop-roof');
         roof.rotation.z=-side*.16;
     }
+    closeGable(group,6.76,4.65,3,3.08,3.64);
     box(group,0,3.66,0,.24,.16,4.99,0x70472f,'wood');
     box(group,0,2.56,2.24,6.67,.65,.15,0xb66c47);
     box(group,0,.39,2.26,6.68,.23,.15,trim);
@@ -83,6 +86,7 @@ function createShop(parent,spec){
         const roof=box(group,side*.99,2.88,0,2.10,.17,3.04,0x678349,'paint');
         roof.rotation.z=-side*.15;
     }
+    closeGable(group,3.86,2.79,2.71,2.73,3.02);
     box(group,0,.76,.91,3.88,.86,.90,wood);
     box(group,0,1.24,.91,4.02,.14,1.04,trim);
     for(const x of [-1.16,0,1.16]){
@@ -104,11 +108,6 @@ function createTrough(parent,spec,water){
     for(const x of [-.52,.52])box(group,x,.72,-.48,.13,.35,.13,darkWood);
     sign(group,water?'WATER':'FEED',0,.89,-.48,1.26,.29);
     return {group,surface};
-}
-function createNameLabel(name){
-    const t=textTexture(name,256,80);if(!t)return null;
-    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));
-    sprite.position.y=1.78;sprite.scale.set(1.27,.40,1);sprite.name='resident-name';return sprite;
 }
 // Small reusable segmented earthworm, sized to read clearly at normal gameplay zoom.
 function createForageWorm(parent,id){
@@ -150,13 +149,9 @@ export function createChickenFarm(parent,options={}){
     const garden=createGarden(parent,level,layout.openings);
     garden.group.name='Farm 06 - Chicken Farm';garden.group.position.set(tile.x,0,tile.z);
     if(garden.plots.length!==0)throw new Error('Chicken Farm must not create planting beds');
-    const paths=new THREE.Group();paths.name='Chicken Farm gravel';garden.group.add(paths);
-    for(const p of chickenPathTiles(layout)){
-        box(paths,(p.minX+p.maxX)/2-tile.x,.116,(p.minZ+p.maxZ)/2-tile.z,p.maxX-p.minX,.025,p.maxZ-p.minZ,0xe8cf97,'path',p.id);
-    }
     const find=id=>layout.structures.find(s=>s.id===id);
     const {group:coop,nests}=createCoop(garden.group,find('chicken-coop'),layout);
-    const shop=createShop(garden.group,find('chicken-shop'));
+    const shop=sellingCrate(garden.group,6,find('chicken-shop'));
     const feeder=createTrough(garden.group,find('chicken-feeder'),false);
     const waterStation=createTrough(garden.group,find('chicken-water'),true);
     const flock=new THREE.Group();flock.name='Permanent flock';garden.group.add(flock);
@@ -167,8 +162,7 @@ export function createChickenFarm(parent,options={}){
     for(const [index,site] of layout.residents.entries()){
         const group=new THREE.Group();group.name='resident-'+site.id;flock.add(group);
         const model=createChickenModel(site.id);group.add(model.root);
-        const label=createNameLabel(site.name);if(label)group.add(label);
-        residents.set(site.id,{site,index,group,model,label});
+        residents.set(site.id,{site,index,group,model});
         worms.set(site.id,createForageWorm(flock,site.id));
         careHearts.set(site.id,createCareHearts(flock,site.id));
     }
@@ -230,6 +224,6 @@ export function createChickenFarm(parent,options={}){
         n.egg.visible=ready;return true;
     }
     updateChickenVisuals();
-    return {id:6,tile,definition,level,garden,obstacles,paths,layout,coop,nests,shop,feeder,waterStation,flock,residents,worms,careHearts,showCareHearts,
+    return {id:6,tile,definition,level,garden,obstacles,layout,coop,nests,shop,feeder,waterStation,flock,residents,worms,careHearts,showCareHearts,
         updateChickenVisuals,setNestReady};
 }

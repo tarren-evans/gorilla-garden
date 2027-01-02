@@ -186,6 +186,26 @@ body {
     pointer-events: none;
 }
 
+.movement-joystick.joystick-sprint {
+    border-color: #ffd456;
+    box-shadow: inset 0 0 0 4px #7c5829, 0 0 9px #ffe69899;
+}
+
+.joystick-sprint .joystick-thumb {
+    background: #ffda5d;
+    border-color: #fff3b9;
+}
+
+.joystick-sprint .joystick-thumb::after {
+    content: '»';
+    display: grid;
+    height: 100%;
+    place-items: center;
+    color: #61411a;
+    font: bold 26px/1 system-ui;
+    transform: rotate(-90deg);
+}
+
 .movement-joystick.joystick-active {
     background: rgba(53, 93, 67, 0.65);
 }
@@ -1308,3 +1328,209 @@ body {
 .collection-home-button { padding-inline: 42px; }
 @keyframes collection-badge-pop { from { transform: translateY(-50%) scale(.7); } to { transform: translateY(-50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .collection-home-badge { animation: none; } }
+
+/* One local supply strip. The full bag opens above the movement controls. */
+.farming-inventory {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: auto;
+    pointer-events: auto;
+    touch-action: pan-x;
+    scrollbar-width: thin;
+}
+.farming-inventory .inventory-item.bag-only { display: none; }
+.bag-toggle, .garden-bag button {
+    border: 2px solid #f6d778;
+    background: #285837;
+    color: #fff6cb;
+    border-radius: 12px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    font: inherit;
+    font-weight: 850;
+    padding: 5px 10px;
+    min-height: 42px;
+    cursor: pointer;
+}
+.bag-toggle { position: sticky; left: 0; font-size: 14px; flex: none; }
+.garden-bag {
+    pointer-events: auto;
+    width: min(680px,90vw);
+    max-height: 78dvh;
+    padding: 0;
+    border: 3px solid #b2d179;
+    border-radius: 20px;
+    color: #fff8dc;
+    background: #20472e;
+    box-shadow: 0 12px 40px #10281966;
+}
+.garden-bag::backdrop { background: #14271999; }
+.garden-bag header {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 15px; font-size:21px; font-weight:900;
+}
+.garden-bag button { font-size:15px; padding-inline:18px; }
+.bag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr));
+    gap: 6px;
+    padding: 0 12px 12px;
+    max-height: calc(78dvh - 76px);
+    overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+}
+.bag-grid > div {
+    display:flex; gap:8px; align-items:center; padding:8px;
+    border-radius:10px; background:#39643c; font-size:14px; font-weight:700;
+}
+.bag-grid strong { margin-left:auto; color:#ffde78; }
+.bag-grid .item-icon { width:30px; height:30px; flex:none; }
+@media (max-width:740px) {
+    .bag-toggle { padding-inline:6px; }
+    .bag-toggle svg { display:none; }
+}
+
+.bag-journal {
+    grid-column: 1 / -1;
+    border: 2px solid #b2d179;
+    background: #304f31;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.bag-journal strong { font-size: 17px; }
+.bag-journal > div { margin-top: 5px; }
+
+.farm-shop-panel .shop-visual-action[hidden],
+.farm-shop-balances .item-icon-slot[hidden] { display: none; }
+
+.quest-picture:not([hidden]) {
+    float: left;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-right: 9px;
+    background: #23482e;
+    border: 1px solid #f7d478;
+    border-radius: 10px;
+}
+.quest-picture .item-icon { width: 28px; height: 28px; }
+.mission-card:has(.quest-picture:not([hidden])) .mission-progress { clear: both; }
+.bag-journal svg { vertical-align: middle; }
+
+.pulling-carrot .mission-card,
+.pulling-carrot .farming-hud,
+.pulling-carrot .camera-toggle,
+.pulling-carrot .game-footer,
+.pulling-carrot .game-header { visibility: hidden; }
+
+.quest-compass:not([hidden]) {
+    float: right;
+    display: grid;
+    margin: 3px 0 0 5px;
+    width: 28px;
+    height: 28px;
+}
+
+.garden-menu { align-items: safe center; }
+.farmer-picker-button { overflow-wrap: anywhere; }
+.farmer-picker {
+    width: min(510px, 95vw);
+    max-height: 94dvh;
+    padding: clamp(12px, 3vw, 24px);
+    background: #21442c;
+    color: #fff8db;
+    text-align: center;
+    border: 3px solid #c9e59b;
+    border-radius: 24px;
+    box-shadow: 0 12px 50px #102c2380;
+    overflow: auto;
+    touch-action: pan-y;
+}
+.farmer-picker::backdrop { background: #11261bb0; }
+.farmer-picker h2 { margin: 0; font-size: 1.65rem; }
+.farmer-picker p { margin: 6px 0 14px; }
+.farmer-cards, .farmer-picker footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.farmer-picker footer { margin-top: 16px; }
+.farmer-cards label {
+    display: block;
+    cursor: pointer;
+    border: 3px solid #71936a;
+    border-radius: 17px;
+    padding: 5px 5px 9px;
+    font-weight: 800;
+    font-size: clamp(13px, 3vw, 16px);
+}
+.farmer-cards label:has(:checked) { border-color: #ffda69; background: #406731; }
+.farmer-cards canvas {
+    display: block;
+    width: min(100%, 39dvh);
+    margin: 0 auto 6px;
+    border-radius: 11px;
+}
+.farmer-cards input[type=radio] { accent-color: #ffc34a; }
+.farmer-cards input[type=text] {
+    width: 100%;
+    padding: 10px 5px;
+    margin-top: 9px;
+    font: bold 16px system-ui;
+    color: #21442c;
+    text-align: center;
+    border: none;
+    border-radius: 10px;
+    background: #fff8db;
+    user-select: text;
+    -webkit-user-select: text;
+}
+@media (max-height: 460px) {
+    .farmer-picker { padding: 8px; }
+    .farmer-picker h2 { font-size: 18px; }
+    .farmer-picker p { font-size: 13px; margin: 2px 0 5px; }
+    .farmer-picker footer { margin-top: 7px; }
+    .farmer-cards canvas { width: 33dvh; }
+}
+
+.welcoming #app > :not(#game-viewport), .welcoming #game-viewport > :not(canvas) { visibility:hidden }
+.first-walk {
+ position:fixed; inset:auto 0 max(10px,env(safe-area-inset-bottom)); margin:auto;
+ width:min(92vw,610px); max-height:43dvh; overflow:auto; box-sizing:border-box;
+ border:2px solid #daebaa; border-radius:18px; background:#204725f5; color:#fffbe0;
+ padding:clamp(8px,2vh,16px); text-align:center; box-shadow:0 5px 18px #13290855;
+ font-size:clamp(14px,2.65vh,18px); line-height:1.3;
+}
+.first-walk::backdrop { background:transparent }
+.first-walk strong { color:#ffdf79; font-size:1.18em }
+.first-walk p {margin:4px auto 9px;max-width:48ch}
+.first-walk button {font:inherit;font-weight:800;background:#ffda70;border:1px solid #ffe8ac;color:#30431c;border-radius:12px;padding:.55em 1em}
+
+@media(max-height:430px) {
+ .first-walk[open]{display:flex;align-items:center;gap:8px;text-align:left}
+ .first-walk footer{flex:none;display:grid;gap:4px}
+
+}
+
+.garden-market {width:min(94vw,580px);max-height:92dvh;box-sizing:border-box;padding:0;border:3px solid #ffdf91;border-radius:20px;background:#fff6d9;color:#294625;box-shadow:0 10px 45px #152f1d66;font-size:clamp(13px,2.5vh,17px)}
+.garden-market[open]{display:flex;flex-direction:column}
+.garden-market::backdrop{background:#17332688}
+.garden-market header,.garden-market article,.garden-market nav{display:flex;align-items:center;gap:8px;padding:9px}
+.garden-market header,.garden-market footer{background:#285635;color:#fff7d9;padding:10px 14px}
+.garden-market footer{text-align:center;font-weight:700;font-size:.9em}
+.garden-market h2,.garden-market h3{margin:0;font-size:1.14em}
+.garden-market h2,.garden-market article div,.garden-market nav button{flex:1}
+.garden-market small{display:block}
+.garden-market button{color:#fffbe0;background:#397046;border:0;border-radius:12px;min-height:42px;padding:7px 11px;font:inherit;font-weight:800;cursor:pointer}
+.garden-market button:disabled{color:#596246;background:#e1dfbe;cursor:default}
+.garden-market header button,.garden-market button[aria-pressed=true]{background:#ffcd63;color:#3a421e}
+.market-scroll{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:8px 12px}
+.garden-market article{border-bottom:1px solid #e2d7af}
+.garden-market aside{padding:12px;margin:8px 0;background:#f9e6a9;border-radius:14px}
+.garden-market aside button{display:block;margin-top:7px}
+.garden-market .item-icon{width:36px;height:36px;flex-shrink:0}
+@media(max-width:480px){.garden-market article{display:grid;grid-template-columns:36px 1fr 1fr}.garden-market article div{grid-column:span 2}.garden-market article button:first-of-type{grid-column:2}.garden-market article button:only-of-type{grid-column:2/4}}

@@ -5,6 +5,7 @@ import { FARM_DEFINITIONS } from './farms.js';
 export function createCollectionCatalog(crops = CROP_DEFINITIONS, farms = FARM_DEFINITIONS) {
     const entries = new Map();
     const rareIds = new Set(Object.values(crops).map(crop => crop.rareVariant).filter(Boolean));
+    if(crops.goldenCarrot)rareIds.add('goldenCarrot'); // Historical harvests
     function add(kind, id, farmId, name, implemented = false, rare = false) {
         const key = `${kind}:${id}`;
         const previous = entries.get(key);

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {Group,Vector3} from 'three';
+import {createGeese} from '../src/world/geese.js';
+
+const sky=new Group(),player=new Vector3(6,.1,-20);
+const update=createGeese(sky),flock=sky.children[0];
+assert.equal(flock.visible,false);
+update(15,player);
+assert.equal(flock.visible,false);
+update(1,player);
+assert.ok(flock.visible);
+assert.deepEqual(flock.children.map(batch=>batch.count),[7,14]);
+const [bodies,wings]=flock.children;
+const pose=wings.instanceMatrix.array.slice();
+update(.2,player);
+assert.notDeepEqual(wings.instanceMatrix.array,pose);
+const start=flock.position.clone(),yaw=flock.rotation.y;
+player.set(60,4.6,-49);
+update(9,player);
+assert.ok(flock.position.equals(start));
+assert.ok(bodies.instanceMatrix.array.every(Number.isFinite));
+update(10,player);
+assert.ok(!flock.visible);
+update(98,player);
+assert.ok(flock.visible&&flock.rotation.y!==yaw&&flock.position.y>player.y+10);
+console.log('PASS occasional geese, fixed flight path, two batches, alternating direction');

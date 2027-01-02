@@ -1,3 +1,5 @@
+import {contactShade} from './contact-shade.js';
+import {dressGardener} from './gardener.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 
@@ -102,6 +104,13 @@ export function createGardenProps(garden) {
     );
 
     spout.rotation.x = 0.55;
+    const stream=new THREE.Mesh(new THREE.CylinderGeometry(.04,.065,.48,8),getGardenMaterial(0x59caff,'water'));
+    stream.position.set(0,.43,1.055);
+    const basin=new THREE.Mesh(new THREE.CylinderGeometry(.367,.32,.16,12),getGardenMaterial(0x865d39,'wood'));
+    basin.position.set(0,.13,.765);
+    const ripple=new THREE.Mesh(new THREE.CircleGeometry(.338,16),stream.material);
+    ripple.rotation.x=-Math.PI/2;ripple.position.set(0,.218,.765);
+    water.add(basin,ripple,stream);
 
     box(0.45, 0.35, 0.18, 0x79cbe9,
         0, 1.2, 1.05, water);
@@ -122,6 +131,9 @@ export function createGardenProps(garden) {
     ];
 
     const trees = [];
+    const trunk=new THREE.CylinderGeometry(.18,.325,2.65,8);
+    const branch=new THREE.CylinderGeometry(.085,.16,1.44,7);
+    const crown=new THREE.IcosahedronGeometry(1,1);
 
     for (const [x, z] of [
         [-treeX, -treeZ],
@@ -131,22 +143,36 @@ export function createGardenProps(garden) {
     ]) {
         const tree = group('Tree', x, z);
 
-        box(0.65, 2.6, 0.65, 0x946038,
-            0, 1.3, 0, tree);
-
-        box(2.4, 1.4, 2.4, 0x459b42,
-            0, 2.7, 0, tree);
-
-        box(1.8, 1.1, 1.8, 0x68bd48,
-            0, 3.65, 0, tree);
-
-        box(1.1, 0.6, 1.1, 0x82d259,
-            0, 4.4, 0, tree);
+        function limb(geometry,color,x,y,z){
+            const node=new THREE.Mesh(geometry,material(color));
+            node.position.set(x,y,z);tree.add(node);return node;
+        }
+        limb(trunk,0x946038,0,1.325,0);
+        for(const side of [-1,1]){
+            limb(branch,0x946038,side*.4,2.05,0).rotation.z=-side*.69;
+        }
+        for(let i=0;i<4;i++){
+            const a=i*1.57+trees.length*.9;
+            limb(crown,i%2?0x459b42:0x68bd48,.71*Math.cos(a),2.75+i*.17,.71*Math.sin(a))
+                .scale.set(1.03,.95,1.03);
+        }
+        limb(crown,0x82d259,.11,3.92,0).scale.set(1.14,1,1.08);
 
         trees.push(tree);
     }
 
     const flowers = [];
+    const gem = new THREE.IcosahedronGeometry(1,0);
+    const blooms = new Map();
+    function petal(parent,color,x,y,z,w,h,d,tilt=0){
+        if(!blooms.has(color))blooms.set(color,new THREE.InstancedMesh(gem,material(color),54));
+        const batch=blooms.get(color);
+        if(!batch.parent){root.add(batch);batch.count=0;}
+        const bud=new THREE.Object3D();
+        bud.position.set(parent.position.x+x,parent.position.y+y,parent.position.z+z);
+        bud.rotation.z=tilt;bud.scale.set(w,h,d);bud.updateMatrix();
+        batch.setMatrixAt(batch.count++,bud.matrix);
+    }
 
     const flowerColors = [
         0xffd84c,
@@ -160,27 +186,27 @@ export function createGardenProps(garden) {
         [-6.5, 10.5],
         [6.5, 10.5],
         [10.5, -4],
-        [10.5, -1]
+        [10.5, -2.5]
     ]) {
         const cluster = group('Flowers', x, z);
 
         for (let i = 0; i < 3; i++) {
             const offset = (i - 1) * 0.32;
 
-            box(0.08, 0.42, 0.08, 0x348f40,
-                offset, 0.21, 0, cluster);
-
-            box(0.25, 0.13, 0.25, flowerColors[i],
-                offset, 0.47, 0, cluster);
-
-            box(0.09, 0.06, 0.09, 0xffa52b,
-                offset, 0.56, 0, cluster);
+            const h=i===1?.65:.49,z=i===1?-.14:.07;
+            petal(cluster,0x348f40,offset,h/2,z,.033,h*.59,.033);
+            for(const side of [-1,1])petal(cluster,0x348f40,offset+side*.082,.23,z,.084,.19,.072,-side*.83);
+            for(let j=0;j<5;j++){
+                const a=j*Math.PI*.4+i;
+                petal(cluster,flowerColors[i],offset+.114*Math.cos(a),h+.059*Math.sin(a),z+.103*Math.sin(a),.107,.071,.098);
+            }
+            petal(cluster,0xffa52b,offset,h+.045,z+.036,.093,.083,.088);
         }
 
         flowers.push(cluster);
     }
 
-    // Temporary block-style gardener.
+    // Gardener and camera anchor.
     const player = group(
         'Gardener',
         garden.spawn.x,
@@ -191,70 +217,9 @@ export function createGardenProps(garden) {
     avatar.name = 'Gardener Avatar';
     player.add(avatar);
 
-    const skin = 0xf2c59d;
-    const shirt = 0xf5ce52;
-    const overalls = 0x4789bc;
-    const boots = 0x795139;
+    dressGardener(avatar);
 
-    box(0.32, 0.48, 0.38, overalls,
-        -0.2, 0.43, 0, avatar);
-
-    box(0.32, 0.48, 0.38, overalls,
-        0.2, 0.43, 0, avatar);
-
-    box(0.36, 0.2, 0.48, boots,
-        -0.2, 0.1, 0.05, avatar);
-
-    box(0.36, 0.2, 0.48, boots,
-        0.2, 0.1, 0.05, avatar);
-
-    box(0.78, 0.76, 0.48, shirt,
-        0, 1.04, 0, avatar);
-
-    box(0.5, 0.42, 0.08, overalls,
-        0, 0.95, 0.26, avatar);
-
-    for (const side of [-1, 1]) {
-        box(0.11, 0.55, 0.08, overalls,
-            side * 0.23, 1.13, 0.26, avatar);
-
-        box(0.25, 0.54, 0.3, shirt,
-            side * 0.53, 1.07, 0, avatar);
-
-        box(0.25, 0.24, 0.3, skin,
-            side * 0.53, 0.68, 0, avatar);
-    }
-
-    box(0.66, 0.65, 0.62, skin,
-        0, 1.75, 0, avatar);
-
-    box(0.94, 0.12, 0.86, 0xe3b35d,
-        0, 2.12, 0, avatar);
-
-    box(0.63, 0.3, 0.6, 0xf3cc7d,
-        0, 2.3, 0, avatar);
-
-    for (const side of [-1, 1]) {
-        box(0.075, 0.09, 0.025, 0x49372c,
-            side * 0.14, 1.8, 0.32, avatar);
-    }
-
-    box(0.19, 0.045, 0.025, 0x985f42,
-        0, 1.62, 0.32, avatar);
-
-    const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(0.62, 24),
-        new THREE.MeshBasicMaterial({
-            color: 0x29471d,
-            transparent: true,
-            opacity: 0.2,
-            depthWrite: false
-        })
-    );
-
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.012;
-    player.add(shadow);
+    contactShade(player,1.85,1.46);
 
     return {
         root,

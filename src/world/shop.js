@@ -60,8 +60,12 @@ export function createFarmShop(garden) {
     }
 
     // Back wall.
-    box(4.0, 2.7, 0.18, lightWood,
-        0, 1.68, -1.25);
+    box(4.0, 3.22, 0.18, lightWood,
+        0, 1.94, -1.25);
+    for(const side of [-1,1]) {
+        box(.14,1.10,2.5,lightWood,side*2,.88,0);
+        box(.16,.22,2.55,darkWood,side*2,3.27,0).rotation.x=.10;
+    }
 
     // Lower storefront.
     box(3.8, 1.0, 0.2, wood,
@@ -185,7 +189,7 @@ export function createFarmShop(garden) {
             context.textAlign = 'center';
             context.textBaseline = 'middle';
 
-            context.fillText('FARM SHOP', 256, 58);
+            context.fillText('GENERAL STORE', 256, 58, 472);
 
             const texture = new THREE.CanvasTexture(canvas);
             texture.colorSpace = THREE.SRGBColorSpace;

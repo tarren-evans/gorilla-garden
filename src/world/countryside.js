@@ -1,3 +1,6 @@
+import {finishCountryside} from './meadow.js';
+import {lane,homeX,homeZ,hill} from './homestead-layout.js';
+import {vegetationLayout,vergeLayout} from './countryside-vegetation-layout.js';
 import * as THREE from 'three';
 import { createCountrysideWater } from './countryside-water.js';
 import { waterDistance, nearRiverDistance } from './countryside-water-layout.js';
@@ -17,7 +20,7 @@ export function createCountryside(parent) {
     const uv = geometry.attributes.uv;
     const dirtColor = new THREE.Color(0xb99b6b), roadColor = new THREE.Color(0xcab18a);
     const colors = new Float32Array(positions.count * 3);
-    const low = new THREE.Color(0x75b94e), high = new THREE.Color(0x9bcf65), color = new THREE.Color();
+    const low = new THREE.Color(0x76b950), high = new THREE.Color(0x95cd5b), color = new THREE.Color();
     for (let i=0; i<positions.count; i++) {
         const x=positions.getX(i), z=positions.getZ(i);
         positions.setY(i, countrysideHeight(x,z));
@@ -33,8 +36,10 @@ export function createCountryside(parent) {
     const mesh = new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({vertexColors:true,map:getSurfaceTexture('grass')}));
     mesh.name = 'Shared rolling countryside';
     parent.add(mesh);
-    createCountrysideWater(parent,geometry);
-    createCountrysideVegetation(parent);
+    mesh.userData.updateRiver=createCountrysideWater(parent,geometry);
+    const woodland=vegetationLayout(),verge=vergeLayout();
+    finishCountryside(parent,geometry,grid,woodland,verge,lane,homeX,homeZ,hill);
+    createCountrysideVegetation(parent,woodland,verge);
     createCountrysideRural(parent);
     return mesh;
 }

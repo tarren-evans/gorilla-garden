@@ -1,3 +1,4 @@
+const sprintKeys = new Set(['ShiftLeft', 'ShiftRight']);
 const MOVEMENT_KEYS = new Set([
     'KeyW',
     'KeyA',
@@ -20,7 +21,7 @@ export function createKeyboardInput(
     }
 
     function onKeyDown(event) {
-        if (!MOVEMENT_KEYS.has(event.code)) return;
+        if (!MOVEMENT_KEYS.has(event.code) && !sprintKeys.has(event.code)) return;
 
         const element = event.target;
 
@@ -31,12 +32,12 @@ export function createKeyboardInput(
             return;
         }
 
-        event.preventDefault();
+        if (!sprintKeys.has(event.code)) event.preventDefault();
         pressed.add(event.code);
     }
 
     function onKeyUp(event) {
-        if (!MOVEMENT_KEYS.has(event.code)) return;
+        if (!MOVEMENT_KEYS.has(event.code) && !sprintKeys.has(event.code)) return;
 
         pressed.delete(event.code);
     }
@@ -68,7 +69,8 @@ export function createKeyboardInput(
             y /= length;
         }
 
-        return { x, y };
+        const sprint = pressed.has('ShiftLeft') || pressed.has('ShiftRight');
+        return sprint && length > 0 ? { x, y, sprint } : { x, y };
     }
 
     target.addEventListener('keydown', onKeyDown);

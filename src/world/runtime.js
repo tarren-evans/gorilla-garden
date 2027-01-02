@@ -1,3 +1,18 @@
+import {createPlayground} from './playground.js';
+import {fitCrateObstacle} from './selling-crate.js';
+import {createJefe} from './jefe.js';
+import {createSeasonalFields} from './seasonal-fields.js';
+import {createGeese} from './geese.js';
+import {createDogs} from './dogs.js';
+import {addHaystacks} from './haystacks.js';
+import {createHomestead} from './homestead.js';
+import {bridgeX,elevation,homeRegions,homeSolids,atHome} from './homestead-layout.js';
+import {addWalkways} from './walkways.js';
+import {createGorillaFarm} from './gorilla-farm.js';
+import {createJungleFarm} from './jungle-farm.js';
+import {createTropicalFarm} from './tropical-farm.js';
+import {createHorseFarm} from './horse-farm.js';
+import {createDairyFarm} from './dairy-farm.js';
 import { farmFenceOpenings } from './fence-layout.js';
 import * as THREE from 'three';
 import { createCountryside } from './countryside.js';
@@ -46,7 +61,8 @@ export function createWorldRuntime(scene, options = {}) {
 
     const countrysideRoot = new THREE.Group();
     countrysideRoot.name = 'Countryside (visual only)';
-    createCountryside(countrysideRoot);
+    const ground=createCountryside(countrysideRoot);
+    const clearField=createSeasonalFields(countrysideRoot);
     root.add(countrysideRoot, terrainRoot, actorRoot);
     scene.add(root);
 
@@ -59,7 +75,12 @@ export function createWorldRuntime(scene, options = {}) {
     const rabbitPreview = orchardPreview;
     const sheepPreview = orchardPreview && options.sheepPreview === true;
     const pigPreview = sheepPreview && options.pigPreview === true;
-    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview) || (id === 9 && sheepPreview) || (id === 10 && pigPreview);
+    const dairyPreview=pigPreview && options.dairyPreview===true;
+    const horsePreview=dairyPreview && options.horsePreview===true;
+    const tropicalPreview=horsePreview && options.tropicalPreview===true;
+    const junglePreview=tropicalPreview && options.junglePreview===true;
+    const finalePreview=junglePreview && options.finalePreview===true;
+    const allowsExpansion = id => id === 2 || id === 3 || (id === 4 && orchardPreview) || (id === 5 && pumpkinEnabled) || (id === 6 && chickenPreview) || (id === 7 && duckPreview) || (id === 8 && rabbitPreview) || (id === 9 && sheepPreview) || (id === 10 && pigPreview) || (id === 11 && dairyPreview) || (id === 12 && horsePreview) || (id === 13 && tropicalPreview) || (id === 14 && junglePreview) || (id === 15 && finalePreview);
     const state = createWorldState();
     const loadedFarms = new Map();
 
@@ -70,7 +91,7 @@ export function createWorldRuntime(scene, options = {}) {
     const garden = createGarden(
         terrainRoot,
         level,
-        farmFenceOpenings(1, pigPreview?[2,10]:[2])
+        farmFenceOpenings(1, pigPreview?[2,10]:[2],{north:2,northCenter:bridgeX})
     );
 
     garden.group.name = 'Farm 01 - My First Garden';
@@ -100,9 +121,14 @@ export function createWorldRuntime(scene, options = {}) {
         collisions
     });
 
+    const floorY=props.player.position.y;
+    const homestead=createHomestead(terrainRoot);
+    const playground=createPlayground(homestead,actorRoot,props.player);
+    const extension={regions:homeRegions,obstacles:homeSolids};
+    addWalkways(firstFarm);
     loadedFarms.set(1, firstFarm);
 
-    let navigation = createWorldNavigation([firstFarm], []);
+    let navigation = createWorldNavigation([firstFarm], [],extension);
     let movementBounds = navigation.bounds;
     let expansion = null;
     const links = new Map();
@@ -120,11 +146,17 @@ export function createWorldRuntime(scene, options = {}) {
         get minZ() { return movementBounds.minZ; },
         get maxZ() { return movementBounds.maxZ; }
     });
+    let revision=0;
     const navigationView = Object.freeze({
+        get revision(){return revision;},
         isBlocked(x,z) { return navigation.isBlocked(x,z); },
         move(x,z,dx,dz) { return navigation.move(x,z,dx,dz); }
     });
+    const flyover=createGeese(countrysideRoot);
+    const jefe=createJefe(actorRoot,props.player,navigationView);
+    const dogs=createDogs(actorRoot,props.player,navigationView,id=>loadedFarms.has(id));
     function rebuildNavigation() {
+        revision++;
         const active=[...links.values()].filter(l=>l.active).map(l=>l.connection);
         const reachable=new Set([1]);
         let extended=true;
@@ -133,16 +165,21 @@ export function createWorldRuntime(scene, options = {}) {
             for(const c of active){if(reachable.has(c.from))reachable.add(c.to);if(reachable.has(c.to))reachable.add(c.from);}
             extended=reachable.size!==count;
         }
-        navigation=createWorldNavigation([...loadedFarms.values()].filter(f=>reachable.has(f.id)),active);
+        navigation=createWorldNavigation([...loadedFarms.values()].filter(f=>reachable.has(f.id)),active,extension);
         movementBounds=navigation.bounds;
     }
     function prepareExpansion(id=2) {
         if (!allowsExpansion(id) || loadedFarms.has(id) || !loadedFarms.has(id-1)) return null;
         const staging=new THREE.Group();
-        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview,rabbitPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview}):id===7?createDuckFarm(staging,{rabbitPreview}):id===8?createRabbitFarm(staging,{berryShortcut:true,sheepPreview}):id===9?createSheepFarm(staging,{pigPreview}):createPigFarm(staging,{farm1Shortcut:true});
+        const farm=id===2?createVegetableFarm(staging):id===3?createBerryFarm(staging,{orchardPreview,rabbitPreview}):id===4?createOrchardFarm(staging,{pumpkinEnabled}):id===5?createPumpkinFarm(staging,{chickenPreview}):id===6?createChickenFarm(staging,{duckPreview,finalePreview}):id===7?createDuckFarm(staging,{rabbitPreview}):id===8?createRabbitFarm(staging,{berryShortcut:true,sheepPreview,tropicalShortcut:tropicalPreview}):id===9?createSheepFarm(staging,{pigPreview}):id===10?createPigFarm(staging,{farm1Shortcut:true,dairyPreview}):id===11?createDairyFarm(staging,{horsePreview}):id===12?createHorseFarm(staging,{tropicalPreview}):id===13?createTropicalFarm(staging,{rabbitShortcut:true,junglePreview}):id===14?createJungleFarm(staging,{finalePreview}):createGorillaFarm(staging);
+        if(id<=13)fitCrateObstacle(farm);
+        addHaystacks(farm);
+        addWalkways(farm);
+        if(id===15)createFarmPath(staging,getConnectionBetween(6,15));
         const path=createFarmPath(staging,getConnectionBetween(id-1,id));
         if(id===8)createFarmPath(staging,getConnectionBetween(3,8));
         if(id===10)createFarmPath(staging,getConnectionBetween(1,10));
+        if(id===13)createFarmPath(staging,getConnectionBetween(8,13));
         return {staging,farm,path,id};
     }
     function commitExpansion(prepared,animate=true) {
@@ -150,15 +187,25 @@ export function createWorldRuntime(scene, options = {}) {
         const {staging,farm,path,id}=prepared;
         terrainRoot.add(staging);
         state.unlock(id); loadedFarms.set(id,farm);
+        clearField(id);
         if(id===2) { addLink(2,3,terrainRoot); expansion=Object.freeze({secondFarm:farm,path}); }
         if(id===3 && orchardPreview) addLink(3,4,terrainRoot);
         if(id===3 && rabbitPreview) addLink(3,8,terrainRoot,"berry-rabbit");
         if(id===4 && pumpkinEnabled) addLink(4,5,terrainRoot);
         if(id===5 && chickenPreview) addLink(5,6,terrainRoot);
+        if(id===6 && finalePreview)addLink(6,15,terrainRoot,'chicken-gorilla');
         if(id===6 && duckPreview) addLink(6,7,terrainRoot);
         if(id===7 && rabbitPreview) addLink(7,8,terrainRoot);
+        if(id===8 && tropicalPreview)addLink(8,13,terrainRoot,'rabbit-tropical');
         if(id===8 && sheepPreview) addLink(8,9,terrainRoot);
         if(id===9 && pigPreview) addLink(9,10,terrainRoot);
+        if(id===10 && dairyPreview)addLink(10,11,terrainRoot);
+        if(id===11 && horsePreview)addLink(11,12,terrainRoot);
+        if(id===12 && tropicalPreview)addLink(12,13,terrainRoot);
+        if(id===13 && junglePreview)addLink(13,14,terrainRoot);
+        if(id===14 && finalePreview)addLink(14,15,terrainRoot);
+        if(id===13)links.get('rabbit-tropical').access.sync(animate);
+        if(id===15)links.get('chicken-gorilla').access.sync(animate);
         links.get(id).access.sync(animate);
         if(id===8)links.get("berry-rabbit").access.sync(animate);
         if(id===10)links.get('garden-pig').access.sync(animate);
@@ -166,13 +213,22 @@ export function createWorldRuntime(scene, options = {}) {
         return true;
     }
     function update(delta) {
+        const p=props.player.position;
+        p.y=floorY+elevation(p.x,p.z);
         let changed=false;
         for(const link of links.values()) {
             link.access.update(delta);
             if(!link.active && link.access.canTraverse()) {link.active=true;changed=true;}
         }
         if(changed) rebuildNavigation();
+        dogs.update(delta,playground.origin??p);
+        playground.update(delta);
+        jefe.update(delta);
+        flyover(delta,p);
+        ground.userData.updateRiver(delta);
         // Animate the flock only while the player is on the farm.
+        if(getCurrentFarm()?.id===15)loadedFarms.get(15).animate(delta,props.player.position);
+        if(getCurrentFarm()?.id===14)loadedFarms.get(14).animate(delta,props.player.position);
         const birdFarm=loadedFarms.get(6);
         if(birdFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===6)birdFarm.updateChickenVisuals(delta);
         const duckFarm=loadedFarms.get(7);
@@ -181,6 +237,10 @@ export function createWorldRuntime(scene, options = {}) {
         if(rabbitFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===8)rabbitFarm.updateRabbitVisuals(delta);
         const sheepFarm=loadedFarms.get(9);
         if(sheepFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===9)sheepFarm.updateSheepVisuals(delta);
+        const ranch=loadedFarms.get(12);
+        if(ranch && findFarmAt(props.player.position.x,props.player.position.z)?.id===12)ranch.updateHorseVisuals(delta);
+        const dairy=loadedFarms.get(11);
+        if(dairy && findFarmAt(props.player.position.x,props.player.position.z)?.id===11)dairy.updateDairyVisuals(delta);
         const pigFarm=loadedFarms.get(10);
         if(pigFarm && findFarmAt(props.player.position.x,props.player.position.z)?.id===10)pigFarm.updatePigVisuals(delta);
     }
@@ -226,6 +286,8 @@ export function createWorldRuntime(scene, options = {}) {
         avatar: props.avatar,
         firstFarm,
         navigation: navigationView,
+        homestead, dogs, jefe, playground,
+        isAtHome:()=>atHome(props.player.position.x,props.player.position.z),
         movementBounds: movementBoundsView,
         get expansion() { return expansion; },
         prepareExpansion,

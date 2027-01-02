@@ -3,7 +3,7 @@ import {getFarmDefinition} from '../data/farms.js';
 import {getLevelConfig} from '../data/levels.js';
 import {farmFenceOpenings} from './fence-layout.js';
 import {PIG_RESIDENTS} from '../data/pig-residents.js';
-export function pigFarmLayout({farm1Shortcut=false}={}){
+export function pigFarmLayout({farm1Shortcut=false,dairyPreview=false}={}){
  const tile=getFarmTile(10),definition=getFarmDefinition(10),base=getLevelConfig(1);
  const stations={shop:{x:7.8,z:-7.8},shelter:{x:-7.7,z:-7.8},feeder:{x:-8.6,z:6.8},water:{x:8.6,z:6.8}};
  const level={...base,id:10,name:definition.name,world:{...base.world,plotRows:0,plotColumns:0,spawnX:9,spawnZ:0},stations};
@@ -19,7 +19,7 @@ export function pigFarmLayout({farm1Shortcut=false}={}){
  const obstacles=structures.map(({id,x,z,width,depth})=>({id,minX:tile.x+x-width/2,maxX:tile.x+x+width/2,minZ:tile.z+z-depth/2,maxZ:tile.z+z+depth/2}));
  const sites=[[-5,-2.8],[0,-3.8],[5,-2.8],[-5,3.5],[0,4.5],[5,3.5]];
  const residents=PIG_RESIDENTS.map((r,i)=>({id:r.id,name:r.name,x:sites[i][0],z:sites[i][1]}));
- return {tile,definition,level,structures,obstacles,residents,approaches:{shop:{x:7.8,z:-5.5},shelter:{x:-7.7,z:-5.4},feeder:{x:-8.6,z:5.2},water:{x:8.6,z:5.2}},mud:{x:0,z:.4,width:13.693,depth:8.216},openings:farmFenceOpenings(10,farm1Shortcut?[9,1]:[9])};
+ return {tile,definition,level,structures,obstacles,residents,approaches:{shop:{x:7.8,z:-5.5},shelter:{x:-7.7,z:-5.4},feeder:{x:-8.6,z:5.2},water:{x:8.6,z:5.2}},mud:{x:0,z:.4,width:13.693,depth:8.216},openings:farmFenceOpenings(10,[9,...(farm1Shortcut?[1]:[]),...(dairyPreview?[11]:[])])};
 }
 export function pigRoute(site,index,seconds){
  if(!Number.isFinite(seconds)||seconds<0||!Number.isInteger(index)||index<0)throw new RangeError('Invalid pig route');

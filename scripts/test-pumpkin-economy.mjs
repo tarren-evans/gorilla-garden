@@ -26,7 +26,7 @@ assert.equal(f.interact(p),'water');assert.equal(f.interact(c),'water');assert.e
 f.advance(89);assert.equal(f.harvest(c),false);f.advance(1);
 assert.equal(f.interact(c),'harvest');assert.equal(inventory.corn.produce,3);assert.equal(f.getPlot(c).stage,'empty');assert.equal(f.getPlot(c).cropId,null);
 f.advance(30);assert.equal(f.interact(p),'harvest');assert.equal(inventory.pumpkin.produce,2);assert.equal(f.getPlot(p).stage,'empty');
-assert.equal(f.interact(p),null,'must replant after annual harvest');
+assert.equal(inventory.pumpkin.seeds,1);assert.equal(inventory.corn.seeds,1);assert.equal(f.interact(p),'plant','use the returned seed');
 assert.equal(f.transact('pumpkin','sell',2),80);assert.equal(f.transact('corn','sell',3),66);
 assert.equal(ledger.coins,250+ledger.totalEarned-ledger.totalSpent);
 assert.equal(f.transact('corn','buy'),35);assert.equal(f.interact(c),'plant');assert.equal(f.interact(c),'water');f.advance(50);

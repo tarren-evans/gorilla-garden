@@ -1,6 +1,8 @@
 export const TOUCH_SETTINGS = Object.freeze({
     deadZone: 0.12,
-    travelRatio: 0.32
+    travelRatio: 0.32,
+    sprintStart: 0.50,
+    sprintEnd: 0.40
 });
 
 export function calculateJoystickDirection(
@@ -46,7 +48,7 @@ export function createTouchInput(root) {
     base.id = 'movement-joystick';
     base.className = 'movement-joystick';
     base.setAttribute('role', 'group');
-    base.setAttribute('aria-label', 'Movement joystick');
+    base.setAttribute('aria-label', 'Move. Drag to the outer edge to sprint.');
 
     thumb.className = 'joystick-thumb';
     thumb.setAttribute('aria-hidden', 'true');
@@ -64,7 +66,7 @@ export function createTouchInput(root) {
         direction = { x: 0, y: 0 };
 
         thumb.style.transform = 'translate(-50%, -50%)';
-        base.classList.remove('joystick-active');
+        base.classList.remove('joystick-active', 'joystick-sprint');
 
         if (
             previousPointer !== null &&
@@ -77,9 +79,8 @@ export function createTouchInput(root) {
     function update(event) {
         const bounds = base.getBoundingClientRect();
 
-        const radius =
-            Math.min(bounds.width, bounds.height) *
-            TOUCH_SETTINGS.travelRatio;
+        const diameter = Math.min(bounds.width, bounds.height);
+        const radius = diameter * TOUCH_SETTINGS.travelRatio;
 
         if (radius <= 0) {
             clear();
@@ -92,6 +93,8 @@ export function createTouchInput(root) {
         const dy =
             event.clientY - bounds.top - bounds.height / 2;
 
+        // Hysteresis keeps small thumb movements from toggling the gait.
+        const threshold = direction.sprint ? TOUCH_SETTINGS.sprintEnd : TOUCH_SETTINGS.sprintStart;
         direction = calculateJoystickDirection(
             dx,
             dy,
@@ -99,6 +102,10 @@ export function createTouchInput(root) {
         );
 
         const distance = Math.hypot(dx, dy);
+
+        const sprint = distance >= diameter * threshold;
+        if (sprint) direction.sprint = true;
+        base.classList.toggle('joystick-sprint', sprint);
 
         const scale =
             distance > radius ? radius / distance : 1;
@@ -178,5 +185,7 @@ export function combineMovementInputs(keyboard, touch) {
         y /= length;
     }
 
-    return { x, y };
+    return length > 0 && (keyboard.sprint || touch.sprint)
+        ? { x, y, sprint: true }
+        : { x, y };
 }

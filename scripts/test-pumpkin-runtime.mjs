@@ -12,7 +12,7 @@ for(const id of [2,3,4])unlock(normal,id);
 assert.ok(normal.prepareExpansion(5));
 assert.equal(normal.getFarmStatus(5).unlocked,false);
 assert.equal(normal.navigation.isBlocked(120,0),true);
-assert.ok(normal.getLoadedFarm(4).garden.group.getObjectByName('orchard-east-preview-path'));
+assert.equal(normal.getLoadedFarm(4).garden.group.getObjectByName('orchard-east-preview-path'),undefined);
 const preview=createWorldRuntime(new THREE.Scene());
 assert.equal(preview.prepareExpansion(5),null);
 for(const id of [2,3,4])unlock(preview,id);

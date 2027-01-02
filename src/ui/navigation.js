@@ -93,6 +93,7 @@ export function collectionBadgeMarkup(entries) {
 }
 
 export function createGameNavigation({
+    farmerPicker,
     app,
     world,
     preferences,
@@ -177,13 +178,14 @@ export function createGameNavigation({
 
                 <div class="garden-home-actions">
                     ${button(state.getPlayLabel(), 'game', 'primary')}
+                    ${button('My Farmer', 'farmer', 'farmer-picker-button')}
                     ${button('My Farms', 'farms')}
                     ${button('My Collection' + collectionBadgeMarkup(getCollections()), 'collection', 'collection-home-button')}
                     ${button('Settings', 'settings')}
                     ${button('New Adventure', 'new-adventure', 'secondary')}
 
                     <div class="garden-menu-version">
-                        v0.0.10 // MEADOW FRIENDS
+                        v0.0.11 // HILLTOP ADVENTURES
                     </div>
                 </div>
             </div>
@@ -219,6 +221,7 @@ export function createGameNavigation({
 
     function renderCollection() {
         const entries = getCollections();
+        const keepsakes = entries.filter(item => item.kind === 'trophy').map(renderCollectionCard).join('');
         const cropCards = entries.filter(item => item.kind === 'crop').map(renderCollectionCard).join('');
         const animalCards = entries.filter(item => item.kind === 'animal').map(renderCollectionCard).join('');
 
@@ -226,6 +229,8 @@ export function createGameNavigation({
             'My Collection',
             'Discover new plants and animals as your adventure grows.',
             `
+                <h3 class="garden-section-title">Keepsakes</h3>
+                <div class="garden-collection-grid">${keepsakes}</div>
                 <h3 class="garden-section-title">Plants</h3>
                 <div class="garden-collection-grid">${cropCards}</div>
 
@@ -264,6 +269,12 @@ export function createGameNavigation({
                     <span class="garden-setting-status">Available</span>
                 </div>
 
+                <div class="garden-setting-row">
+                    <div>
+                        <strong>Sprint</strong>
+                        <small>Hold Shift while moving, or drag the joystick to the rim until it turns gold.</small>
+                    </div>
+                </div>
                 <div class="garden-setting-row garden-sensitivity-row">
                     <div class="garden-sensitivity-heading">
                         <div>
@@ -371,6 +382,7 @@ export function createGameNavigation({
 
             default:
                 overlay.innerHTML = renderHome();
+                if (farmerPicker) overlay.querySelector('.farmer-picker-button').textContent = 'My Farmer · ' + farmerPicker.name;
         }
 
         overlay.scrollTop = 0;
@@ -436,6 +448,11 @@ export function createGameNavigation({
         if (!target || !overlay.contains(target)) return;
 
         const action = target.dataset.action;
+
+        if (action === 'farmer') {
+            farmerPicker.open(render);
+            return;
+        }
 
         if (action === 'reset-look') {
             if (state.getScreen() === SCREENS.SETTINGS) {

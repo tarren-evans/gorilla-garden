@@ -39,7 +39,7 @@ other.advance(45); assert.equal(other.getPlot(apple).stage,'mature'); assert.equ
 assert.equal(other.harvest(apple),true); assert.equal(otherInventory.apple.harvested,8);
 assert.deepEqual(saved(),good);
 unlocked=false;assert.equal(f.restore(good),false);assert.equal(f.restore(undefined),true);assert.deepEqual(saved(),empty);
-for(const [berries,coins,eligible] of [[14,175,false],[15,174,false],[15,175,true]]){
+for(const [berries,coins,eligible] of [[14,100,false],[15,99,false],[15,100,true]]){
  const status=evaluateExpansion(3,{berries},coins);
  assert.equal(status.eligible,eligible);
  const markup=renewableExpansionMarkup(status);
@@ -47,6 +47,6 @@ for(const [berries,coins,eligible] of [[14,175,false],[15,174,false],[15,175,tru
  assert.equal(/data-orchard-unlock disabled/.test(markup),!eligible);
 }
 assert.match(renewableExpansionMarkup(evaluateExpansion(3,{berries:20},300,true,true)),/Already Unlocked/);
-const future=renewableExpansionMarkup(evaluateExpansion(4,{fruit:20},250),true);
+const future=renewableExpansionMarkup(evaluateExpansion(4,{fruit:20},175),true);
 assert.match(future,/Ready to unlock/); assert.match(future,/data-pumpkin-unlock/); assert.doesNotMatch(future,/data-orchard-unlock/);
 console.log('Orchard save schema and shop progression: strict validation, atomic restore, offline-ready stages, purchase boundaries, Farm 05 unlock offer PASS');

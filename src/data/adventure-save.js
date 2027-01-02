@@ -157,7 +157,14 @@ export function createAdventureStore({
             }
 
             if (!read(keys.recovery)) {
-                storage.setItem(keys.recovery, raw);
+                // The primary is already committed and verified. Do not roll
+                // gameplay back if there is only room for one copy.
+                try {
+                    storage.setItem(keys.recovery, raw);
+                } catch {
+                    lastError = 'Saved without a recovery copy.';
+                    return true;
+                }
             }
 
             lastError = '';

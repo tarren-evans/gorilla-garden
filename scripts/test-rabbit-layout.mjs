@@ -28,6 +28,6 @@ for(let t=0;t<20;t+=.1)for(const [i,r] of residents.entries()){
 const h=obstacles.find(o=>o.id==='rabbit-hutch');
 for(const s of stalls){assert.ok(tile.x+s.x-.37>h.minX&&tile.x+s.x+.37<h.maxX);assert.ok(tile.z+s.z>h.minZ&&tile.z+s.z<h.maxZ);}
 const entry=getFarmProgression(7),exit=getFarmProgression(8);
-assert.equal(entry.nextFarmId,8);assert.equal(entry.cost,550);assert.equal(entry.objectives[0].target,25);
-assert.equal(exit.nextFarmId,9);assert.equal(exit.cost,700);assert.deepEqual(exit.objectives.map(o=>[o.key,o.target]),[['carrots',20],['rabbitCare',10]]);
+assert.equal(entry.nextFarmId,8);assert.equal(entry.cost,275);assert.equal(entry.objectives[0].target,25);
+assert.equal(exit.nextFarmId,9);assert.equal(exit.cost,250);assert.deepEqual(exit.objectives.map(o=>[o.key,o.target]),[['carrots',20],['rabbitCare',10]]);
 console.log('Rabbit Garden: four carrot beds, six residents, bounded routes, hutch sockets, clear approaches and preserved progression PASS');

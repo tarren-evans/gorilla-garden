@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createChickenFarm } from '../src/world/chicken-farm.js';
-import { chickenPathTiles } from '../src/world/chicken-yard.js';
 const scene=new THREE.Scene();
 const farm=createChickenFarm(scene);
 assert.equal(farm.id,6);assert.equal(farm.garden.plots.length,0);
 assert.equal(farm.residents.size,6);assert.equal(farm.nests.size,6);
-assert.equal(farm.paths.children.length,chickenPathTiles(farm.layout).length);
+assert.equal(farm.garden.group.getObjectByName('Chicken Farm gravel'),undefined);
 assert.equal(farm.garden.group.position.x,farm.tile.x);assert.equal(farm.garden.group.position.z,farm.tile.z);
 const structures=[farm.coop,farm.shop,farm.feeder.group,farm.waterStation.group];
 for(const g of structures){

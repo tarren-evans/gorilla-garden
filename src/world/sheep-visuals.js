@@ -1,3 +1,5 @@
+import {getSurfaceTexture} from './materials.js';
+import {fitCollar} from './collars.js';
 import * as THREE from 'three';
 import {getSheepResident} from '../data/sheep-residents.js';
 export const SHEEP_POSES=Object.freeze(['idle','walk','graze','rest']);
@@ -9,6 +11,7 @@ export function createSheepModel(id,{scale=1}={}){
  root.userData={residentId:id,residentName:resident.name,permanent:true};
  const mats=[],mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.91});mats.push(m);return m;};
  const wool=mat(a.wool),face=mat(a.face),accent=mat(a.accent),hoof=mat(0x343239),eye=mat(0x242026),white=mat(0xfff9ed),inner=mat(0xc79894);
+ for(const material of [wool,face,accent])material.map=getSurfaceTexture(material===face?'coat':'fleece');
  function mesh(parent,g,m,p,s,name){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.name=name;parent.add(o);return o;}
  const torso=new THREE.Group();root.add(torso);
  mesh(torso,sphere,wool,[0,.85,-.08],[.37,.37,.65],'body');
@@ -32,6 +35,7 @@ export function createSheepModel(id,{scale=1}={}){
  }
  const openEyes=[],closedEyes=[];
  const head=new THREE.Group();head.position.set(0,1.0,.47);torso.add(head);
+ fitCollar(head,resident,-.051,.06,.27,.29,.68);
  mesh(head,sphere,face,[0,.06,.14],[.245,.27,.28],'head');
  mesh(head,sphere,face,[0,-.075,.35],[.18,.15,.18],'muzzle');
  mesh(head,small,hoof,[0,-.07,.495],[.09,.045,.035],'nose');

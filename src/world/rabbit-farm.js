@@ -1,3 +1,5 @@
+import {sellingCrate} from './selling-crate.js';
+import {closeGable} from './carpentry.js';
 import * as THREE from 'three';
 import {createGarden} from './garden.js';
 import {getGardenMaterial} from './materials.js';
@@ -26,10 +28,6 @@ function sign(parent,text,x,y,z,w,h){
     const face=new THREE.Mesh(new THREE.PlaneGeometry(w*.96,h*.9),new THREE.MeshBasicMaterial({map}));
     face.position.set(x,y,z-.042);face.rotation.y=Math.PI;parent.add(face);
 }
-function nameLabel(parent,text){
-    const map=textMap(text,256,80);if(!map)return;
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true}));s.name='resident-name';s.scale.set(1.27,.4,1);s.position.y=1.65;parent.add(s);
-}
 function createHutch(parent,s,layout){
  const g=groupAt(parent,s),stalls=new Map();
  box(g,0,.20,0,5.84,.20,3.02,wood);
@@ -40,6 +38,7 @@ function createHutch(parent,s,layout){
   // Roof is contained in the reserved footprint even after rotation.
   const roof=box(g,side*1.40,2.49,0,2.86,.14,3.04,0x7d9161,'paint');roof.rotation.z=-side*.13;
  }
+    closeGable(g,5.58,2.84,2.16,2.31,2.66);
  box(g,0,2.68,0,.22,.12,3.04,dark);
  box(g,0,2.11,-1.33,5.60,.38,.14,trim);
  sign(g,'RABBIT HUTCH',0,2.12,-1.43,3.55,.35);
@@ -64,6 +63,7 @@ function createShop(parent,s,carrotVisuals){
         box(g,side*1.83,1.48,-1.29,.18,2.3,.18,trim);
         const roof=box(g,side*.96,2.79,0,2.02,.15,3.08,0x47796b,'paint');roof.rotation.z=-side*.14;
     }
+    closeGable(g,3.78,2.83,2.58,2.66,2.91);
     box(g,0,.76,-.90,3.80,.85,.86,wood);box(g,0,1.22,-.90,3.95,.14,1.02,trim);
     for(const x of [-1.14,0,1.14]){
         box(g,x,1.43,-.83,.63,.3,.56,0xab8141);
@@ -142,8 +142,8 @@ function makeCompostIndicator(parent,hutch){
  indicator.userData.count=0;
  return {indicator,setReady};
 }
-export function createRabbitFarm(parent,{berryShortcut=false,sheepPreview=false}={}){
- const layout=rabbitFarmLayout({berryShortcut,sheepPreview}),{tile,definition,level,obstacles}=layout;
+export function createRabbitFarm(parent,{berryShortcut=false,sheepPreview=false,tropicalShortcut=false}={}){
+ const layout=rabbitFarmLayout({berryShortcut,sheepPreview,tropicalShortcut}),{tile,definition,level,obstacles}=layout;
  const garden=createGarden(parent,level,{south:0,...layout.openings});
  garden.group.name='Farm 08 - Rabbit Garden';garden.group.position.set(tile.x,0,tile.z);
  if(garden.plots.length!==layout.beds.length)throw new Error('Rabbit bed count mismatch');
@@ -152,10 +152,10 @@ export function createRabbitFarm(parent,{berryShortcut=false,sheepPreview=false}
  const find=id=>layout.structures.find(s=>s.id===id);
  const {group:hutch,stalls}=createHutch(garden.group,find('rabbit-hutch'),layout);
  const {indicator:compostIndicator,setReady:setCompostReady}=makeCompostIndicator(garden.group,find('rabbit-hutch'));
- const shop=createShop(garden.group,find('rabbit-shop'),carrotVisuals),feeder=trough(garden.group,find('rabbit-feeder'),false,carrotVisuals),waterStation=trough(garden.group,find('rabbit-water'),true,carrotVisuals);
+ const shop=sellingCrate(garden.group,8,find('rabbit-shop'),carrotVisuals),feeder=trough(garden.group,find('rabbit-feeder'),false,carrotVisuals),waterStation=trough(garden.group,find('rabbit-water'),true,carrotVisuals);
  const residents=new Map(),careHearts=new Map(),flock=new THREE.Group();flock.name='Permanent rabbit residents';garden.group.add(flock);
  for(const [index,site] of layout.residents.entries()){
-  const group=new THREE.Group();group.name='resident-'+site.id;flock.add(group);const model=createRabbitModel(site.id);group.add(model.root);nameLabel(group,site.name);
+  const group=new THREE.Group();group.name='resident-'+site.id;flock.add(group);const model=createRabbitModel(site.id);group.add(model.root);
   residents.set(site.id,{site,index,group,model});careHearts.set(site.id,makeHearts(flock,site.id));
  }
  function updateHearts(r,delta){
@@ -180,7 +180,6 @@ export function createRabbitFarm(parent,{berryShortcut=false,sheepPreview=false}
    if(override!==null&&override!=='hop'&&override!=='sleep')r.group.position.set(r.site.x,.10,r.site.z);
    else r.group.position.set(p.x,p.ground??.10,p.z);
    r.group.rotation.y=p.yaw;r.model.root.scale.setScalar(p.scale??1);r.resting=p.resting===true;
-   const label=r.group.getObjectByName('resident-name');if(label)label.visible=!r.resting&&p.pose!=='settle';
    const phase=(clock+r.index*2.7)%16;
    const pose=override??(p.pose==='idle'?(phase<6?'nibble':phase>12?'groom':'idle'):p.pose);
    r.model.setPose(pose,clock+r.index*.5);updateHearts(r,delta);

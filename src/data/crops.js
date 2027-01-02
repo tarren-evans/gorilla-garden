@@ -9,8 +9,8 @@ export const CROP_DEFINITIONS = Object.freeze({
         seedCost: ECONOMY_SETTINGS.singleSeedPrice,
         growthSeconds: 20,
         saleValue: ECONOMY_SETTINGS.carrotSalePrice,
-        rareVariant: 'goldenCarrot',
-        rareChance: 0.05
+        rareVariant: null,
+        rareChance: 0
     }),
 
     goldenCarrot: Object.freeze({

@@ -1,8 +1,11 @@
+import {cornerFlowers} from './wildflowers.js';
+import {sellingCrate} from './selling-crate.js';
+import {batchFence,finishTimber} from './carpentry.js';
 import { farmFenceOpenings } from './fence-layout.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 
-const surfaceRoles = new Map([[0x92613a, 'wood'], [0xc5965d, 'wood'], [0xc7ac76, 'wood'], [0x98683d, 'wood'], [0xc79557, 'wood'], [0x805332, 'wood'], [0xb77b42, 'wood'], [0xe0ad69, 'wood'], [0xe9d4a7, 'wood'], [0x5f9850, 'paint'], [0x59caff, 'water'], [0x82c94f, 'grass'], [0xe8cf97, 'path'], [0x398a43, 'leaf'], [0xf3dc72, 'petal']]);
+const surfaceRoles = new Map([[0x92613a, 'wood'], [0xc5965d, 'wood'], [0xc7ac76, 'wood'], [0x98683d, 'wood'], [0xc79557, 'wood'], [0x805332, 'wood'], [0xb77b42, 'wood'], [0xe0ad69, 'wood'], [0xe9d4a7, 'wood'], [0x5f9850, 'paint'], [0x59caff, 'water'], [0x82c94f, 'grass'], [0xe8cf97, 'path']]);
 
 import { createGarden } from './garden.js';
 import { createVegetableVisual } from './vegetable-visuals.js';
@@ -118,57 +121,13 @@ export function createVegetableFarm(parent) {
         }
     }
 
-    // Tool shed.
-    box(4.4, 0.24, 3.6, 0x98683d, 0, 0.22, -8.6);
-    box(4.2, 2.8, 3.4, 0xc79557, 0, 1.74, -8.6);
-    box(4.7, 0.24, 3.9, 0x5f9850, 0, 3.25, -8.6);
-
-    box(1.2, 2.1, 0.14, 0x805332, 0, 1.3, -6.83);
-    box(0.12, 0.12, 0.14, 0xf3d181, 0.4, 1.3, -6.72);
-
-    for (const x of [-1.35, 1.35]) {
-        box(0.85, 0.85, 0.16, 0x6db8d5, x, 2.0, -6.82);
-        box(0.09, 0.85, 0.18, 0xe9d4a7, x, 2.0, -6.72);
-        box(0.85, 0.09, 0.18, 0xe9d4a7, x, 2.0, -6.72);
-    }
-
-    // Front-mounted market sign, within the existing shed footprint.
-    const marketSign = box(3.8, .64, .12, 0x805332, 0, 2.78, -6.72);
-    marketSign.name = 'Vegetable Shop Sign';
-    if (typeof document !== 'undefined') {
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 96;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            ctx.fillStyle = '#805332';
-            ctx.fillRect(0, 0, 512, 96);
-            ctx.fillStyle = '#fff1c9';
-            ctx.font = 'bold 42px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('VEGETABLE SHOP', 256, 49, 388);
-            // Simple produce emblems, matching the market's crop colors.
-            ctx.fillStyle = '#d94b39';
-            ctx.beginPath(); ctx.arc(36, 52, 17, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#79b94c';
-            ctx.fillRect(33, 30, 6, 12);
-            for (const [x, y, r] of [[476, 52, 17], [466, 43, 11], [484, 43, 11]]) {
-                ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            }
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.colorSpace = THREE.SRGBColorSpace;
-            const lettering = new THREE.Mesh(new THREE.PlaneGeometry(3.68, .58), new THREE.MeshBasicMaterial({ map: texture }));
-            lettering.position.set(0, 2.78, -6.659);
-            garden.group.add(lettering);
-        }
-    }
+    const shop=sellingCrate(garden.group,2,{x:0,z:-8.6});
     solid('tool-shed', -2.35, 2.35, -10.55, -6.65);
 
     // Water station: same interaction location as the shared refill service.
     const waterStation = new THREE.Group();
     waterStation.name = 'Farm 02 Water Station';
-    waterStation.position.set(-9, 0, 1);
+    waterStation.position.set(-9, 0, -5.8);
     garden.group.add(waterStation);
     box(1.25, .22, 1.25, 0x98683d, 0, .21, 0, waterStation);
     box(1.1, .85, 1.1, 0xb77b42, 0, .75, 0, waterStation);
@@ -178,23 +137,14 @@ export function createVegetableFarm(parent) {
         box(.12,.17,1.15,0xe0ad69,side*.53,1.24,0,waterStation);
         box(1.15,.17,.12,0xe0ad69,0,1.24,side*.53,waterStation);
     }
-    solid('water-station', -9.65, -8.35, .35, 1.65);
+    const {x:wx,z:wz}=waterStation.position;
+    solid('water-station',wx-.65,wx+.65,wz-.65,wz+.65);
 
-    // Decorative flower clusters.
-    for (const [x, z] of [
-        [-9, -8], [9, -8],
-        [-9, 8], [9, 8]
-    ]) {
-        for (let i = 0; i < 3; i++) {
-            const fx = x + (i - 1) * 0.35;
-
-            box(0.08, 0.4, 0.08, 0x398a43, fx, 0.3, z);
-            box(0.28, 0.15, 0.28, 0xf3dc72, fx, 0.55, z);
-        }
-    }
+    cornerFlowers(garden.group,-8,8,[0xffdd50,0xfff4cd,0xffb73d]);
 
     return {
         id: 2,
+        shop, waterStation,
         tile,
         definition,
         level,
@@ -254,5 +204,9 @@ export function createFarmPath(parent, connection = getConnectionBetween(1, 2)) 
         }
     }
 
+    const pieces=root.children.slice(3);
+    for(const part of pieces)if(part.position.y===1.58)part.material=getGardenMaterial(0xf0be7e,'endgrain');
+    finishTimber(root);
+    batchFence(root,pieces);
     return { root, connection };
 }

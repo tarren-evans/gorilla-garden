@@ -1,3 +1,4 @@
+import {earnCarrotCredits} from './carrot-funding.mjs';
 import assert from 'node:assert/strict';
 import {createFarmingState,validateAdventureFarming,validateFarmingSave} from '../src/gameplay/farming.js';
 import {validateRabbitSave} from '../src/gameplay/rabbit-gameplay.js';
@@ -26,7 +27,7 @@ assert.equal(a.rabbitGameplay.plant('rabbit-carrot-bed-1'),false);
 assert.equal(a.rabbitGameplay.sell(1),0);
 assert.equal(validateRabbitSave(undefined,true),false);
 assert.equal(validateRabbitSave(undefined,false),true);
-for(let i=0;i<5;i++){a.refillWater();assert.ok(a.plant('test'));assert.ok(a.waterPlot('test'));a.update(86400);assert.ok(a.harvest('test'));assert.equal(a.sellGoldenCarrots(1),100);}
+earnCarrotCredits(a,'test',500);
 for(let i=0;i<25;i++){
  const id=DUCK_RESIDENTS[i%6].id;
  assert.equal(a.duckGameplay.transact('buyFeed',1),DUCK_CARE.feedCost);
@@ -34,19 +35,19 @@ for(let i=0;i<25;i++){
  assert.ok(a.duckGameplay.collect(id));assert.equal(a.duckGameplay.transact('sellProduce',1),DUCK_CARE.eggSaleValue);
  if(i===23)assert.equal(offer().eligible,false);
 }
-random=.99;assert.equal(a.collectSeeds(),5);
+random=.99;assert.equal(a.collectSeeds(),0);assert.equal(a.snapshot().seeds,5);
 for(let i=0;i<2;i++){a.refillWater();assert.ok(a.plant('test'));assert.ok(a.waterPlot('test'));a.update(60);assert.ok(a.harvest('test'));}
 assert.equal(a.snapshot().carrots,2);assert.equal(a.duckStock().collected,25);
 const legacy=a.exportSave();assert.equal(legacy.rabbit,undefined);assert.ok(store.save(payload(legacy,oldFarms)));
-assert.equal(offer().eligible,true);assert.equal(offer().cost,550);
-for(const [eggs,coins,eligible] of [[24,550,false],[25,549,false],[25,550,true]]){
+assert.equal(offer().eligible,true);assert.equal(offer().cost,275);
+for(const [eggs,coins,eligible] of [[24,275,false],[25,274,false],[25,275,true]]){
  const status=evaluateExpansion(7,{duckEggs:eggs},coins,true,false);
  assert.equal(status.eligible,eligible);
  const markup=renewableExpansionMarkup(status,false,false,false,true);
  assert.match(markup,/Rabbit Garden/);assert.match(markup,/data-rabbit-unlock/);
  assert.equal(/data-rabbit-unlock disabled/.test(markup),!eligible);
 }
-assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,true),false,false,false,true),/Already Unlocked/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},275,true,true),false,false,false,true),/Already Unlocked/);
 // Exact save-before-commit purchase path used by Adventure, including rejected storage write rollback.
 assert.ok(a.spendExpansion(offer().cost));
 let candidate=a.exportSave({rabbitUnlocked:true});assert.ok(validateRabbitSave(candidate.rabbit,true));
@@ -55,7 +56,7 @@ fail=true;assert.equal(store.save(payload(candidate,newFarms)),false);fail=false
 assert.ok(a.restoreSave(legacy));assert.deepEqual(a.exportSave(),legacy);assert.deepEqual(store.load().data.unlockedFarms,oldFarms);
 assert.ok(a.spendExpansion(offer().cost));candidate=a.exportSave({rabbitUnlocked:true});
 assert.ok(store.save(payload(candidate,newFarms)));owned=true;assert.equal(offer().eligible,false);
-assert.equal(a.snapshot().coins,legacy.inventory.coins-550);
+assert.equal(a.snapshot().coins,legacy.inventory.coins-275);
 assert.equal(a.rabbitGameplay.care('mocha'),true);
 const bed='rabbit-carrot-bed-1';assert.equal(a.rabbitGameplay.interact(bed),'plant');assert.equal(a.rabbitGameplay.interact(bed),'water');
 assert.ok(store.save(payload(a.exportSave(),newFarms)));
@@ -101,7 +102,7 @@ for(const mutate of [
  const bad=structuredClone(again.farming);mutate(bad);const before=c.exportSave();
  assert.equal(c.restoreSave(bad),false);assert.deepEqual(c.exportSave(),before);assert.equal(store.save(payload(bad,newFarms)),false);
 }
-const sheep=evaluateExpansion(8,{carrots:20,rabbitCare:10},700,true,false);
+const sheep=evaluateExpansion(8,{carrots:20,rabbitCare:10},250,true,false);
 assert.equal(sheep.eligible,true);
 const markup=rabbitShopMarkup(c.snapshot(),c.rabbitGameplay.stock(),sheep,99);
 assert.match(markup,/Sheep Meadow/);assert.match(markup,/data-sheep-unlock/);assert.doesNotMatch(markup,/data-sheep-unlock disabled/);

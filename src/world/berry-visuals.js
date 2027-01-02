@@ -28,14 +28,14 @@ export function createBerryVisual(plot) {
         const a=i*Math.PI*2/(strawberry?3:4), x=Math.cos(a)*.55,z=Math.sin(a)*.55,y=strawberry?.31:.85;
         mesh(flowers,sphere,0xfff5dc,'petal',x,y,z,.10,.045,.10);
         mesh(flowers,sphere,0xe8b747,null,x,y+.04,z,.035,.025,.035);
-        mesh(unripe,sphere,0x9ebc65,null,x,y-.10,z,.09,.10,.09);
+        mesh(unripe,sphere,0x9ebc65,'fruit',x,y-.10,z,.09,.10,.09);
         for(let j=0;j<(strawberry?1:3);j++) {
             // Blueberry clusters sit outside the dense foliage, not inside its leaf spheres.
             const angle = a + (j-1)*.16;
             const fx = strawberry ? x+(j-1)*.10 : Math.cos(angle)*.99;
             const fz = strawberry ? z : Math.sin(angle)*.99;
             const fy = strawberry ? y-.12+(j%2)*.08 : .94+(j%2)*.13;
-            mesh(ripe,sphere,strawberry?0xd94332:0x485ab0,null,fx,fy,fz,strawberry?.15:.12,strawberry?.20:.12,strawberry?.15:.12);
+            mesh(ripe,sphere,strawberry?0xd94332:0x485ab0,strawberry?'strawberry':'fruit',fx,fy,fz,strawberry?.15:.12,strawberry?.20:.12,strawberry?.15:.12);
             mesh(ripe,sphere,strawberry?0x438536:0x34427e,null,fx,fy+(strawberry?.17:.105),fz,.065,.025,.065);
         }
     }

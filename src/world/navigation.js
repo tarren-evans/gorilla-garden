@@ -13,11 +13,11 @@ export function createConnectedNavigation(
     return createWorldNavigation([{...firstFarm,tile:getFarmTile(connection.from)}, {...secondFarm,tile:getFarmTile(connection.to)}], [connection]);
 }
 
-export function createWorldNavigation(farms, connections) {
+export function createWorldNavigation(farms, connections, extension=null) {
     const layouts = connections.map(traversalLayout);
-    const regions = [...farms.map(({tile}) => ({minX:tile.x-10.8,maxX:tile.x+10.8,minZ:tile.z-10.8,maxZ:tile.z+10.8})), ...layouts.map(l=>l.regions[2])];
+    const regions = [...(extension?.regions??[]), ...farms.map(({tile}) => ({minX:tile.x-10.8,maxX:tile.x+10.8,minZ:tile.z-10.8,maxZ:tile.z+10.8})), ...layouts.map(l=>l.regions[2])];
     const bounds = {minX:Math.min(...regions.map(r=>r.minX))-.7,maxX:Math.max(...regions.map(r=>r.maxX))+.7,minZ:Math.min(...regions.map(r=>r.minZ))-.7,maxZ:Math.max(...regions.map(r=>r.maxZ))+.7};
-    const obstacles = [...farms.flatMap((farm,i)=>(farm.obstacles ?? farm.collisions.obstacles).map(o=>({...o,id:`farm-${i}-${o.id}`}))), ...layouts.map(l=>l.panel)];
+    const obstacles = [...(extension?.obstacles??[]), ...farms.flatMap((farm,i)=>(farm.obstacles ?? farm.collisions.obstacles).map(o=>({...o,id:`farm-${i}-${o.id}`}))), ...layouts.map(l=>l.panel)];
 
     const solids = createCollisionSystem(obstacles);
 
@@ -30,7 +30,7 @@ export function createWorldNavigation(farms, connections) {
             x >= region.minX &&
             x <= region.maxX &&
             z >= region.minZ &&
-            z <= region.maxZ
+            z <= region.maxZ && (!region.contains || region.contains(x,z))
         );
     }
 

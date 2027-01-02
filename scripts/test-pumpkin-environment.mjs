@@ -20,12 +20,7 @@ for(const [id,bed] of farm.beds){
 }
 contained(farm.shop,layout.obstacles.find(o=>o.id==='farm-5-storage-shed'));
 contained(farm.waterStation,layout.obstacles.find(o=>o.id==='farm-5-water'));
-assert.equal(farm.paths.children.length,layout.paths.length);
-for(const mesh of farm.paths.children){
-    const path=layout.paths.find(p=>p.id===mesh.name);
-    contained(mesh,path);
-    assert.equal(overlappingFootprints(path,layout.obstacles).length,0);
-}
+assert.equal(farm.garden.group.getObjectByName('Pumpkin Patch gravel corridors'),undefined);
 farm.updatePumpkinVisuals({getPlot:()=>({stage:'mature'})});
 for(const v of farm.visuals.values())assert.equal(v.parts.ripe.visible,true);
 farm.updatePumpkinVisuals({getPlot:()=>({stage:'empty'})});
@@ -33,10 +28,6 @@ for(const v of farm.visuals.values())assert.equal(v.plant.visible,false);
 const normal=createOrchardFarm(new THREE.Group()),preview=createOrchardFarm(new THREE.Group(),{pumpkinEnabled:true});
 assert.equal(normal.garden.group.getObjectByName('orchard-east-preview-path'),undefined);
 const east=preview.garden.group.getObjectByName('orchard-east-preview-path');
-assert.ok(east);
-preview.garden.group.updateMatrixWorld(true);
-const b=new THREE.Box3().setFromObject(east);
-assert.ok(Math.abs(b.min.x-(preview.tile.x+9.8))<1e-6);
-assert.ok(Math.abs(b.max.x-(preview.tile.x+12))<1e-6);
-assert.equal(overlappingFootprints({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z},preview.obstacles).length,0);
-console.log('Pumpkin environment: six shared beds, bounded shed/water, continuous gravel, orchard east approach and stage switching PASS');
+assert.equal(east,undefined);
+assert.equal(preview.garden.group.getObjectByName('Orchard gravel corridors'),undefined);
+console.log('Pumpkin environment: shared beds, shop, crops and clear grass PASS');

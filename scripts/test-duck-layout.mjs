@@ -28,6 +28,6 @@ assert.ok(b.minX>=pond.minX&&b.maxX<=pond.maxX&&b.minZ>=pond.minZ&&b.maxZ<=pond.
 assert.deepEqual(d,duckRoute(r,i,t,false));
 for(const [j,other] of residents.entries())if(j>i){const o=duckRoute(other,j,t,true);assert.ok(Math.hypot(s.x-o.x,s.z-o.z)>1.1);}}
 }
-const rule=getFarmProgression(6);assert.equal(rule.nextFarmId,7);assert.equal(rule.cost,450);assert.equal(rule.objectives[0].target,20);
+const rule=getFarmProgression(6);assert.equal(rule.nextFarmId,7);assert.equal(rule.cost,175);assert.equal(rule.objectives[0].target,20);
 const l2=duckFarmLayout();l.residents[0].land.x=99;assert.notEqual(l2.residents[0].land.x,99);
 console.log('Duck Pond: six permanent residents, separate land/swim routes, six nests, dry care access and protected gates PASS');

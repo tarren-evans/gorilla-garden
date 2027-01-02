@@ -1,4 +1,8 @@
-import { PIG_COLLECTION_CATALOG } from './data/pig-collections.js';
+import {packStarter} from './gameplay/market.js';
+import {createWelcome} from './world/welcome.js';
+import {createFarmerPicker} from './ui/farmer-picker.js';
+import {trophy} from './gameplay/gorilla-finale.js';
+import { TROPICAL_COLLECTION_CATALOG } from './data/tropical-collections.js';
 import { createHarvestBanners } from './ui/harvest-banners.js';
 import { RABBIT_COLLECTION_CATALOG } from './data/rabbit-collections.js';
 import { BERRY_COLLECTION_CATALOG } from "./data/berry-collections.js";
@@ -89,7 +93,7 @@ function initialize() {
 
     const orchardEnabled = !testExpansion;
     const world = createWorldRuntime(scene, {
-        testExpansion, sheepPreview: orchardEnabled, pigPreview: orchardEnabled
+        testExpansion, sheepPreview: orchardEnabled, pigPreview: orchardEnabled, dairyPreview: orchardEnabled, horsePreview: orchardEnabled, tropicalPreview: orchardEnabled, junglePreview: orchardEnabled, finalePreview: orchardEnabled
     });
 
     const {
@@ -106,7 +110,7 @@ function initialize() {
         testExpansion,
 
         validate(data) {
-            return validateAdventureFarming(data,plotIds,level.mission.target,testExpansion);
+            return validateAdventureFarming(data,plotIds,level.mission.target,testExpansion,developerMode);
         }
     });
 
@@ -125,6 +129,15 @@ function initialize() {
     if (orchardEnabled && savedAdventure?.unlockedFarms.includes(8)) world.commitExpansion(world.prepareExpansion(8), false);
     if (orchardEnabled && savedAdventure?.unlockedFarms.includes(9)) world.commitExpansion(world.prepareExpansion(9), false);
     if (orchardEnabled && savedAdventure?.unlockedFarms.includes(10)) world.commitExpansion(world.prepareExpansion(10), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(11)) world.commitExpansion(world.prepareExpansion(11), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(12)) world.commitExpansion(world.prepareExpansion(12), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(13)) world.commitExpansion(world.prepareExpansion(13), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(14)) world.commitExpansion(world.prepareExpansion(14), false);
+    if (orchardEnabled && savedAdventure?.unlockedFarms.includes(15)) world.commitExpansion(world.prepareExpansion(15), false);
+    let firstVisit=!testExpansion && (!savedAdventure || savedAdventure.player.intro===true);
+    if(!testExpansion && (!savedAdventure || Array.isArray(savedAdventure.player.friends))){
+        world.dogs.search(savedAdventure?.player.friends??[]);
+    }
     let adventureStarted = savedAdventure !== null;
     let resettingAdventure = false;
     let lastSaveTime = 0;
@@ -193,6 +206,8 @@ function initialize() {
         ) {
             props.player.position.x = x;
             props.player.position.z = z;
+            world.dogs.restore(savedAdventure.player.dog);
+            world.update(0);
         }
     }
 
@@ -219,7 +234,7 @@ function initialize() {
         </section>
 
         <div class="game-footer">
-            v0.0.10 // MEADOW FRIENDS
+            v0.0.11 // HILLTOP ADVENTURES
         </div>
 
         <button
@@ -265,6 +280,12 @@ function initialize() {
         }
     });
 
+    const welcome=createWelcome(world,()=>{
+        suspendMovement();
+        cameraSystem.recenterOnPlayer();
+        farming.refresh();
+        saveAdventure();
+    });
     const overheadControls = createOverheadControls({
         camera,
         player: props.player,
@@ -332,9 +353,10 @@ function initialize() {
     const harvestBanners = createHarvestBanners(app);
     let discoveryTracker;
     const farming = createFarmingSystem({
+        getView:()=>cameraSystem.getCamera(),
         app,
         world,
-        isPlaying: () => navigation?.isPlaying() === true,
+        isPlaying: () => navigation?.isPlaying() === true && !welcome.active,
 
         testVegetables: testExpansion,
         developer: developerMode,
@@ -349,20 +371,23 @@ function initialize() {
             discoveryTracker?.record(discovery);
         },
         onProgressChange() {
-            saveAdventure();
+            return saveAdventure();
         },
         onExpansionPurchase(status, state) {
-            if (!adventureStarted || resettingAdventure || testExpansion || !status.eligible || ![2,3,4,5,6,7,8,9,10].includes(status.nextFarmId) || world.getFarmStatus(status.nextFarmId).unlocked) return false;
+            if (!adventureStarted || resettingAdventure || testExpansion || !status.eligible || ![2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(status.nextFarmId) || world.getFarmStatus(status.nextFarmId).unlocked) return false;
             let prepared;
             try { prepared = world.prepareExpansion(status.nextFarmId); } catch (error) { console.error(error); return false; }
             if (!prepared) return false;
             const before = state.exportSave();
             if (!state.spendExpansion(status.cost)) return false;
-            if (!saveAdventure([...world.getLoadedFarmIds(), status.nextFarmId])) {
+            const ownership=[...world.getLoadedFarmIds(),status.nextFarmId];
+            const nextSave=packStarter(farmSnapshot(ownership),status.nextFarmId);
+            if (!saveAdventure(ownership,nextSave)) {
                 state.restoreSave(before);
                 return false;
             }
             world.commitExpansion(prepared);
+            if(!state.restoreSave(nextSave))throw Error("Invalid starter inventory");
             return true;
         },
 
@@ -371,8 +396,13 @@ function initialize() {
         }
     });
 
-    const collectionCatalog = orchardEnabled ? PIG_COLLECTION_CATALOG : BERRY_COLLECTION_CATALOG;
-    const collectionCounts = () => orchardEnabled ? {...farming.state.berryCounts(),...farming.state.orchardCounts(),...farming.state.pumpkinCounts(),...farming.state.chickenCounts(),...farming.state.duckCounts(),...farming.state.rabbitCounts(),...farming.state.sheepCounts(),...farming.state.pigCounts()} : farming.state.berryCounts();
+    const collectionCatalog = [
+        ...(orchardEnabled ? TROPICAL_COLLECTION_CATALOG : BERRY_COLLECTION_CATALOG)
+            .filter(entry=>entry.key!=='crop:goldenCarrot'||savedAdventure?.farming.inventory.goldenHarvested)
+            .map(entry=>entry.key==='crop:goldenCarrot'?{...entry,name:'Golden Carrot (legacy)'}:entry),
+        trophy
+    ];
+    const collectionCounts = () => orchardEnabled ? {...farming.state.berryCounts(),...farming.state.orchardCounts(),...farming.state.pumpkinCounts(),...farming.state.chickenCounts(),...farming.state.duckCounts(),...farming.state.rabbitCounts(),...farming.state.sheepCounts(),...farming.state.pigCounts(),...farming.state.dairyCounts(),...farming.state.horseCounts(),...farming.state.tropicalCounts(),[trophy.key]:Number(farming.state.finale.earned)} : farming.state.berryCounts();
     discoveryTracker = createDiscoveryTracker(savedAdventure?.collections, () => farming.state.exportSave(), collectionCounts, collectionCatalog);
     const collections = createLiveCollections({
         readFarming: () => farming.state.exportSave(),
@@ -381,19 +411,23 @@ function initialize() {
         catalog: collectionCatalog
     });
 
-    function saveAdventure(ownership = world.getLoadedFarmIds()) {
+    function farmSnapshot(ownership){return farming.state.exportSave({berryUnlocked:ownership.includes(3),orchardUnlocked:ownership.includes(4),pumpkinUnlocked:ownership.includes(5),chickenUnlocked:ownership.includes(6),duckUnlocked:ownership.includes(7),rabbitUnlocked:ownership.includes(8),sheepUnlocked:ownership.includes(9),pigUnlocked:ownership.includes(10),dairyUnlocked:ownership.includes(11),horseUnlocked:ownership.includes(12),tropicalUnlocked:ownership.includes(13),jungleUnlocked:ownership.includes(14),finaleUnlocked:ownership.includes(15)});}
+    function saveAdventure(ownership = world.getLoadedFarmIds(),snapshot=null) {
         if (testExpansion) return false;
         if (!adventureStarted || resettingAdventure) {
             return false;
         }
 
         const success = adventureStore.save({
-            farming: farming.state.exportSave({orchardUnlocked:ownership.includes(4),pumpkinUnlocked:ownership.includes(5),chickenUnlocked:ownership.includes(6),duckUnlocked:ownership.includes(7),rabbitUnlocked:ownership.includes(8),sheepUnlocked:ownership.includes(9),pigUnlocked:ownership.includes(10)}),
+            farming: snapshot??farmSnapshot(ownership),
             collections: discoveryTracker.exportSave(),
 
             player: {
-                x: props.player.position.x,
-                z: props.player.position.z
+                x: (world.playground.origin??props.player.position).x,
+                z: (world.playground.origin??props.player.position).z,
+                dog: world.dogs.walking,
+                friends: world.dogs.friends,
+                intro: welcome.active
             },
 
             camera: cameraSystem.exportSave(),
@@ -469,7 +503,8 @@ function initialize() {
 
         previousFrame = timestamp;
 
-        if (farming.isShopOpen()) {
+        if(welcome.active)welcome.update(delta);
+        else if (farming.isShopOpen()||farming.harvest?.active||world.playground.riding) {
             playerController.stop();
         } else {
             playerController.update(
@@ -576,6 +611,22 @@ function initialize() {
 
         if (navigation?.isPlaying()) {
             sky.setCloudVisibility(cameraSystem.getCamera() !== camera);
+            world.homestead.userData.cutaway(props.player.position,cameraSystem.getCamera()===camera&&!welcome.active);
+            if(welcome.active)return welcome.render(renderer,scene,sky,viewportWidth/viewportHeight);
+            if(farming.harvest?.active){
+                farming.harvest.render(renderer,scene,props.player,viewportWidth/viewportHeight);
+                return;
+            }
+            if(world.playground.fishingView){
+                const view=world.playground.fishingView(viewportWidth/viewportHeight);
+                const visible=props.avatar.visible;
+                props.avatar.visible=false;
+                sky.setCloudVisibility(true);
+                sky.follow(view);
+                try {renderer.render(scene,view);}
+                finally {props.avatar.visible=visible;}
+                return;
+            }
             sky.follow(cameraSystem.getCamera());
             renderer.render(scene, cameraSystem.getCamera());
             return;
@@ -686,6 +737,7 @@ function initialize() {
     window.addEventListener('pageshow', resize);
 
     navigation = createGameNavigation({
+        farmerPicker: createFarmerPicker({app, world, renderer, storage: developerStorage, redraw: render}),
         app,
         world,
         preferences,
@@ -699,6 +751,10 @@ function initialize() {
         },
 
         onEnterGame() {
+            if(firstVisit){
+                firstVisit=false;
+                welcome.start();
+            }
             adventureStarted = true;
             resumeGrowth();
             saveAdventure();
@@ -816,6 +872,26 @@ function initialize() {
                 const prepared=world.prepareExpansion(10);
                 if(prepared)world.commitExpansion(prepared,false);
             }
+            if (orchardEnabled && !world.getLoadedFarm(11)) {
+                const prepared=world.prepareExpansion(11);
+                if(prepared)world.commitExpansion(prepared,false);
+            }
+            if (orchardEnabled && !world.getLoadedFarm(12)) {
+                const prepared=world.prepareExpansion(12);
+                if(prepared)world.commitExpansion(prepared,false);
+            }
+            if (orchardEnabled && !world.getLoadedFarm(13)) {
+                const prepared=world.prepareExpansion(13);
+                if(prepared)world.commitExpansion(prepared,false);
+            }
+            if (orchardEnabled && !world.getLoadedFarm(14)) {
+                const prepared=world.prepareExpansion(14);
+                if(prepared)world.commitExpansion(prepared,false);
+            }
+            if (orchardEnabled && !world.getLoadedFarm(15)) {
+                const prepared=world.prepareExpansion(15);
+                if(prepared)world.commitExpansion(prepared,false);
+            }
             farming.refresh(); refreshFarms(); saveAdventure();
         });
         refreshFarms(); panel.append(select);
@@ -827,7 +903,7 @@ function initialize() {
                 for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
                     const x = farm.tile.x + dx, z = farm.tile.z + dz;
                     if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ || world.navigation.isBlocked(x,z)) continue;
-                    farming.closeShop(); suspendMovement(); props.player.position.x = x; props.player.position.z = z;
+                    farming.closeShop(); suspendMovement(); world.playground.finish(); props.player.position.x = x; props.player.position.z = z;
                     farming.refresh(); saveAdventure(); return;
                 }
             }

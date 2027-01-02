@@ -2,7 +2,7 @@ import { WORLD_BOUNDS as b } from './registry.js';
 export const ruralSites = Object.freeze([
  {x:b.minX-36,z:b.minZ+18,axis:'x',kind:'barn'},
  {x:b.maxX+36,z:b.maxZ-18,axis:'x',kind:'house'},
- {x:b.minX+42,z:b.minZ-36,axis:'z',kind:'orchard'},
+ {x:b.minX+114,z:b.minZ-36,axis:'z',kind:'orchard'},
  {x:b.maxX-42,z:b.maxZ+36,axis:'z',kind:'barn'}
 ].map(Object.freeze));
 export function ruralReserved(x,z,pad=0) {

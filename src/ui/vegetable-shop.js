@@ -7,7 +7,7 @@ export function createVegetableServices({ state, farm, isEnabled = () => false }
     const crops = getFarmCrops(2);
     const stations = Object.freeze([
         Object.freeze({ type: 'vegetable-shop', x: farm.tile.x, z: farm.tile.z - 5.8, range: 2.25 }),
-        Object.freeze({ type: 'vegetable-water', x: farm.tile.x - 9, z: farm.tile.z + 1, range: 2.25 })
+        Object.freeze({ type: 'vegetable-water', x: farm.tile.x + farm.waterStation.position.x, z: farm.tile.z + farm.waterStation.position.z, range: 2.25 })
     ]);
     function targetAt(x, z) {
         if (!isEnabled()) return null;

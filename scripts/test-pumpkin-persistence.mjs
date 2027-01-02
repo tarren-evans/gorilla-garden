@@ -1,3 +1,4 @@
+import {earnCarrotCredits} from './carrot-funding.mjs';
 import assert from 'node:assert/strict';
 import {createFarmingState,validatePumpkinSave,validateAdventureFarming} from '../src/gameplay/farming.js';
 import {createAdventureStore,getOfflineSeconds,getSaveKeys} from '../src/data/adventure-save.js';
@@ -17,10 +18,7 @@ const storage={getItem:backing.getItem,removeItem:backing.removeItem,setItem(key
 const store=createAdventureStore({storage,now:()=>now,validate});
 const payload=(farming,unlockedFarms,collections={unseen:[]})=>({farming,unlockedFarms,collections,player:{x:90,z:0},camera:{mode:'overhead',yaw:0,pitch:0}});
 const oldOwnership=[1,2,3,4],newOwnership=[1,2,3,4,5];
-for(let i=0;i<4;i++){
-    assert.equal(state.plant('test'),true);assert.equal(state.waterPlot('test'),true);state.update(86400);
-    assert.equal(state.harvest('test'),true);assert.equal(state.sellGoldenCarrots(1),100);
-}
+earnCarrotCredits(state,'test',400);
 const apple='farm-4-plot-1';
 assert.equal(state.orchardGameplay.transact('apple','buy'),40);
 assert.equal(state.orchardGameplay.interact(apple),'plant');
@@ -30,14 +28,14 @@ assert.equal(legacy.pumpkin,undefined);assert.equal(state.orchardStock('apple').
 assert.equal(store.save(payload(legacy,oldOwnership)),true);
 assert.equal(state.restoreSave(store.load().data.farming),true);
 assert.equal(state.pumpkinGameplay.transact('pumpkin','buy'),0);
-for(const [fruit,coins,eligible] of [[19,250,false],[20,249,false],[20,250,true]]){
+for(const [fruit,coins,eligible] of [[19,175,false],[20,174,false],[20,175,true]]){
     const status=evaluateExpansion(4,{fruit},coins,true,false),markup=renewableExpansionMarkup(status,true);
     assert.equal(status.eligible,eligible);assert.equal(/data-pumpkin-unlock disabled/.test(markup),!eligible);
 }
-assert.match(renewableExpansionMarkup(evaluateExpansion(4,{fruit:20},250,true,true),true),/Already Unlocked/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(4,{fruit:20},175,true,true),true),/Already Unlocked/);
 assert.equal(evaluateExpansion(4,{fruit:20},state.snapshot().coins).eligible,true);
 // A failed persistent purchase rolls the real ledger back before world commit.
-assert.equal(state.spendExpansion(250),true);
+assert.equal(state.spendExpansion(175),true);
 const pending=state.exportSave({pumpkinUnlocked:true});
 assert.equal(validatePumpkinSave(pending.pumpkin,true),true);
 failWrite=true;assert.equal(store.save(payload(pending,newOwnership)),false);failWrite=false;
@@ -45,7 +43,7 @@ assert.equal(state.restoreSave(legacy),true);
 assert.deepEqual(state.exportSave(),legacy);
 assert.deepEqual(store.load().data.unlockedFarms,oldOwnership);
 // Retry successfully; actual save-before-commit creates the six empty beds atomically.
-assert.equal(state.spendExpansion(250),true);
+assert.equal(state.spendExpansion(175),true);
 assert.equal(store.save(payload(state.exportSave({pumpkinUnlocked:true}),newOwnership)),true);
 owned=true;assert.equal(state.pumpkinGameplay.transact('pumpkin','buy'),45);
 assert.equal(state.pumpkinGameplay.transact('corn','buy'),35);

@@ -22,11 +22,11 @@ for (const [i,a] of l.obstacles.entries()) {
 }
 const p = getFarmProgression(3);
 assert.equal(p.nextFarmId,4);
-assert.equal(p.cost,175);
+assert.equal(p.cost,100);
 assert.equal(p.objectives[0].target,15);
-assert.equal(evaluateExpansion(3,{berries:14},175).eligible,false);
-assert.equal(evaluateExpansion(3,{berries:15},174).eligible,false);
-assert.equal(evaluateExpansion(3,{berries:15},175).eligible,true);
-assert.equal(evaluateExpansion(3,{berries:15},175,true,true).eligible,false);
-assert.equal(evaluateExpansion(3,{berries:15},175,false,false).eligible,false);
+assert.equal(evaluateExpansion(3,{berries:14},100).eligible,false);
+assert.equal(evaluateExpansion(3,{berries:15},99).eligible,false);
+assert.equal(evaluateExpansion(3,{berries:15},100).eligible,true);
+assert.equal(evaluateExpansion(3,{berries:15},100,true,true).eligible,false);
+assert.equal(evaluateExpansion(3,{berries:15},100,false,false).eligible,false);
 console.log('Fruit Orchard: six tree sites, unique crop assignments, gated approaches, obstacle clearance and existing unlock policy PASS');

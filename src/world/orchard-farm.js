@@ -1,3 +1,4 @@
+import {sellingCrate} from './selling-crate.js';
 import * as THREE from 'three';
 import { createGarden } from './garden.js';
 import { getGardenMaterial } from './materials.js';
@@ -34,9 +35,9 @@ function createFruitStand(parent) {
     box(group,4.4,.20,3.65,0x98683d,'wood',0,.2,0);
     box(group,4.12,.85,1.18,0xb77b42,'wood',0,.73,1.02);
     box(group,4.42,.13,1.42,0xe0ad69,'wood',0,1.22,1.02);
-    box(group,4.1,1.45,.13,0xc79557,'wood',0,1.03,-1.61);
+    box(group,4.1,2.64,.13,0xc79557,'wood',0,1.62,-1.61);
     for(const x of [-1.96,1.96]) for(const z of [-1.55,1.55])
-        box(group,.16,2.65,.16,0x805332,'wood',x,1.57,z);
+        box(group, .16,2.72,.16,0x805332,'wood',x,1.57,z);
     // Green-and-cream awning, all pieces inside the accepted stand footprint.
     for(let i=0;i<8;i++)
         box(group,.56,.16,3.80,i%2?0xf3e4ad:0x558e47,'paint',(i-3.5)*.56,3.0,0);
@@ -79,18 +80,7 @@ export function createOrchardFarm(parent,{pumpkinEnabled=false}={}) {
         plot.id=spec.id;plot.cropType=spec.cropType;plot.group.name=spec.id;
         visuals.set(plot.id,createOrchardVisual(plot));
     }
-    const paths=new THREE.Group();paths.name='Orchard gravel corridors';garden.group.add(paths);
-    for(const path of layout.paths) {
-        const mesh=box(paths,path.maxX-path.minX,.025,path.maxZ-path.minZ,0xe8cf97,'path',
-            (path.minX+path.maxX)/2-tile.x,.116,(path.minZ+path.maxZ)/2-tile.z);
-        mesh.name=path.id;
-    }
-    if(pumpkinEnabled===true){
-        // Continue the existing center path to the east gate when Farm 05 is supported.
-        const east=box(paths,2.2,.025,1.4,0xe8cf97,'path',10.9,.116,0);
-        east.name='orchard-east-preview-path';
-    }
-    const shop=createFruitStand(garden.group);
+    const shop=sellingCrate(garden.group,4,{x:0,z:-8.6});
     const waterStation=createWaterStation(garden.group,level.stations.water);
     return {id:4,tile,definition,level,garden,obstacles,visuals,shop,waterStation,
         updateOrchardVisuals(gameplay){for(const [id,visual] of visuals)visual.update(gameplay.getPlot(id));}};

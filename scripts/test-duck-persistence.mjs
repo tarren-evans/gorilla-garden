@@ -1,3 +1,4 @@
+import {earnCarrotCredits} from './carrot-funding.mjs';
 import assert from 'node:assert/strict';
 import {createFarmingState,validateAdventureFarming,validateDuckSave} from '../src/gameplay/farming.js';
 import {CHICKEN_RESIDENTS} from '../src/data/chicken-residents.js';
@@ -16,24 +17,24 @@ const payload=(farming,unlockedFarms,collections={unseen:[]})=>({farming,unlocke
 const store=createAdventureStore({storage,now:()=>now,validate:d=>validateAdventureFarming(d,['test'])});
 assert.equal(state.developerTick({credits:true}),false);
 // Real transactions against the existing common ledger.
-for(let i=0;i<5;i++){state.refillWater();assert.equal(state.plant('test'),true);assert.equal(state.waterPlot('test'),true);state.update(86400);assert.equal(state.harvest('test'),true);assert.equal(state.sellGoldenCarrots(1),100);}
+earnCarrotCredits(state,'test',500);
 for(let i=0;i<20;i++){const id=chickens[i%6];assert.equal(state.chickenGameplay.transact('buyFeed',1),5);state.refillWater();assert.equal(state.chickenGameplay.care(id),true);state.update(60);assert.equal(state.chickenGameplay.collect(id),true);assert.equal(state.chickenGameplay.transact('sellProduce',1),12);}
 const legacy=state.exportSave();assert.equal(legacy.duck,undefined);assert.equal(store.save(payload(legacy,farms)),true);
 assert.equal(state.duckGameplay.transact('buyFeed',1),0);
-for(const [eggs,coins,eligible] of [[19,450,false],[20,449,false],[20,450,true]]){
+for(const [eggs,coins,eligible] of [[19,175,false],[20,174,false],[20,175,true]]){
     const status=evaluateExpansion(6,{eggs},coins,true,false);assert.equal(status.eligible,eligible);
     const markup=renewableExpansionMarkup(status,false,false,true);assert.match(markup,/Next Farm: Duck Pond/);
     assert.equal(/data-duck-unlock disabled/.test(markup),!eligible);
 }
-assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450,true,true),false,false,true),/Already Unlocked/);
-assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,false),false,false,false,true),/Rabbit Garden/);
-assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},550,true,false),false,false,false,true),/data-rabbit-unlock/);
-assert.equal(state.spendExpansion(450),true);
+assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},175,true,true),false,false,true),/Already Unlocked/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},275,true,false),false,false,false,true),/Rabbit Garden/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(7,{duckEggs:25},275,true,false),false,false,false,true),/data-rabbit-unlock/);
+assert.equal(state.spendExpansion(175),true);
 let candidate=state.exportSave({duckUnlocked:true});assert.equal(validateDuckSave(candidate.duck,true),true);
 fail=true;assert.equal(store.save(payload(candidate,next)),false);fail=false;
 assert.equal(state.restoreSave(legacy),true);assert.deepEqual(state.exportSave(),legacy);
 assert.deepEqual(store.load().data.unlockedFarms,farms);
-assert.equal(state.spendExpansion(450),true);candidate=state.exportSave({duckUnlocked:true});
+assert.equal(state.spendExpansion(175),true);candidate=state.exportSave({duckUnlocked:true});
 assert.equal(store.save(payload(candidate,next)),true);owned=true;
 assert.equal(state.duckGameplay.transact('buyFeed',6),42);state.refillWater();
 assert.equal(state.duckGameplay.care(ids[0]),true);state.update(30);assert.equal(state.duckGameplay.care(ids[1]),true);

@@ -1,3 +1,5 @@
+import {getSurfaceTexture} from './materials.js';
+import {fitCollar} from './collars.js';
 import * as THREE from 'three';
 import {getRabbitResident} from '../data/rabbit-residents.js';
 export const RABBIT_POSES=Object.freeze(['idle','hop','nibble','groom','sleep','settle']);
@@ -9,6 +11,7 @@ export function createRabbitModel(id,{scale=1}={}){
  root.userData={residentId:id,residentName:resident.name,permanent:true};
  const mats=[],mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.91});mats.push(m);return m;};
  const coat=mat(a.coat),accent=mat(a.accent),inner=mat(a.inner),dark=mat(0x252024),white=mat(0xfff9ed);
+ for(const material of [coat,accent])material.map=getSurfaceTexture('down');
  function mesh(parent,g,m,p,s,name){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.name=name;parent.add(o);return o;}
  const rig=new THREE.Group();root.add(rig);
  mesh(rig,sphere,coat,[0,.37,-.09],[.34*a.body,.32,.48],'body');
@@ -20,6 +23,7 @@ export function createRabbitModel(id,{scale=1}={}){
   mesh(rig,small,coat,[sign*.145,.095,.30],[.075,.095,.15],'front-paw');
  }
  const head=new THREE.Group();head.name='head-rig';head.position.set(0,.56,.28);rig.add(head);
+ fitCollar(head,resident,-.067,-.012,.246,.235,.27);
  mesh(head,sphere,coat,[0,.07,.01],[.26,.255,.245],'head');
  if(id==='patches')mesh(head,sphere,accent,[.12,.12,.075],[.13,.18,.17],'face-patch');
  for(const sign of [-1,1]){

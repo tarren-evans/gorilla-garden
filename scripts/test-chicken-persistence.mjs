@@ -1,3 +1,4 @@
+import {earnCarrotCredits} from './carrot-funding.mjs';
 import assert from 'node:assert/strict';
 import { createFarmingState,validateChickenSave,validateAdventureFarming } from '../src/gameplay/farming.js';
 import { CHICKEN_RESIDENTS,CHICKEN_CARE } from '../src/data/chicken-residents.js';
@@ -15,10 +16,7 @@ const valid=d=>validateAdventureFarming(d,['test'],3);
 const store=createAdventureStore({storage,now:()=>now,validate:valid});
 const payload=(farming,unlockedFarms,collections={unseen:[]})=>({farming,unlockedFarms,collections,player:{x:120,z:0},camera:{mode:'overhead',yaw:0,pitch:0}});
 // Real crop transactions, no developer credits.
-for(let i=0;i<5;i++){
-    assert.equal(state.plant('test'),true);assert.equal(state.waterPlot('test'),true);state.update(86400);
-    assert.equal(state.harvest('test'),true);assert.equal(state.sellGoldenCarrots(1),100);
-}
+earnCarrotCredits(state,'test',500);
 const corn='farm-5-plot-4';
 for(let i=0;i<5;i++){
     assert.equal(state.pumpkinGameplay.transact('corn','buy'),35);
@@ -39,8 +37,8 @@ for(const [largeCrops,coins,eligible] of [[14,350,false],[15,349,false],[15,350,
     assert.equal(/data-chicken-unlock disabled/.test(renewableExpansionMarkup(status,false,true)),!eligible);
 }
 assert.match(renewableExpansionMarkup(evaluateExpansion(5,{largeCrops:15},350,true,true),false,true),/Already Unlocked/);
-assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450),false,false,true),/Duck Pond/);
-assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},450),false,false,true),/data-duck-unlock/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},175),false,false,true),/Duck Pond/);
+assert.match(renewableExpansionMarkup(evaluateExpansion(6,{eggs:20},175),false,false,true),/data-duck-unlock/);
 assert.equal(state.spendExpansion(350),true);
 const pending=state.exportSave({chickenUnlocked:true});assert.equal(validateChickenSave(pending.chicken,true),true);
 fail=true;assert.equal(store.save(payload(pending,next)),false);fail=false;

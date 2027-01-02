@@ -3,7 +3,7 @@ import {createFarmingState, validateFarmingSave, validateVegetableSave} from '..
 import {plantCrop, waterCrop, advanceCrop, harvestCrop, interactWithCrop} from '../src/gameplay/crop-engine.js';
 const beds=Object.fromEntries(Array.from({length:6},(_,i)=>['farm-2-plot-'+(i+1),i<3?'tomato':'lettuce']));
 let count=0;
-for(const [crop,duration,roll] of [['carrot',20,.9],['goldenCarrot',60,0],['lettuce',30,.9],['tomato',45,.9]]) {
+for(const [crop,duration,roll] of [['carrot',20,.9],['carrot',20,0],['lettuce',30,.9],['tomato',45,.9]]) {
  const state=createFarmingState(['a'],3,()=>roll,beds);
  const veg=crop==='lettuce'||crop==='tomato';
  const id=veg?Object.keys(beds).find(k=>beds[k]===crop):'a';
@@ -26,7 +26,7 @@ for(const [crop,duration,roll] of [['carrot',20,.9],['goldenCarrot',60,0],['lett
  assert.equal(veg?restored.vegetableSnapshot().plots.find(p=>p.id===id).stage:restored.getPlot(id).stage,'mature');
  state.update(duration); assert.equal(plot().elapsed,duration); assert.equal(harvest(),true); assert.equal(harvest(),false); assert.equal(plot().stage,'empty');
  if(veg) {assert.equal(state.vegetableSnapshot().inventory[crop].produce,1); assert.equal(state.sellVegetables(crop),crop==='lettuce'?18:25);}
- else {assert.equal(state.snapshot().harvested,1); assert.equal(crop==='carrot'?state.sellCarrots(1):state.sellGoldenCarrots(1),crop==='carrot'?10:100);}
+ else {assert.equal(state.snapshot().harvested,1); assert.equal(state.sellGoldenCarrots(1),0);assert.equal(state.sellCarrots(1),10);}
  assert.equal(validateFarmingSave(state.exportSave(),['a']),true); assert.equal(validateVegetableSave(state.exportSave().vegetables),true);
  count++; console.log(crop+' lifecycle, offline restore, sale and conservation: PASS');
 }

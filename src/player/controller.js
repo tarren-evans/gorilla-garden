@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export const MOVEMENT_SETTINGS = Object.freeze({
     speed: 3.5,
+    sprintSpeed: 6.3,
     acceleration: 18,
     deceleration: 24,
     turnResponsiveness: 14,
@@ -74,7 +75,7 @@ export function createPlayerController(
             .copy(right)
             .multiplyScalar(x)
             .addScaledVector(forward, y)
-            .multiplyScalar(settings.speed);
+            .multiplyScalar(input.sprint ? settings.sprintSpeed ?? settings.speed : settings.speed);
 
         const moving = desiredVelocity.lengthSq() > 0.000001;
 
@@ -84,7 +85,10 @@ export function createPlayerController(
 
         difference.subVectors(desiredVelocity, velocity);
 
-        const maxChange = rate * dt;
+        // Keep stopping distance short around beds and gates after a sprint.
+        const ratio = Math.max(1, velocity.length() / settings.speed);
+        const braking = !moving || desiredVelocity.dot(velocity) < velocity.lengthSq();
+        const maxChange = rate * dt * (braking ? ratio * ratio : 1);
 
         if (difference.length() > maxChange) {
             difference.setLength(maxChange);

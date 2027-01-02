@@ -7,7 +7,7 @@ const materials = new Map();
 export function getSurfaceTexture(surface) {
     if (!surface) return null;
     if (!textures.has(surface)) {
-        const size = 128;
+        const size = surface==='grass'||surface==='wood'?256:128;
         const texture = new THREE.DataTexture(createSurfacePixels(surface, size), size, size);
         texture.name = `garden-${surface}`;
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -23,7 +23,11 @@ export function getSurfaceTexture(surface) {
 }
 export function getGardenMaterial(color, surface = null) {
     const key = `${color}:${surface}`;
-    if (!materials.has(key)) materials.set(key, new THREE.MeshLambertMaterial({ color, map: getSurfaceTexture(surface) }));
+    if (!materials.has(key)) {
+        const options={color,map:getSurfaceTexture(surface)};
+        if(surface==='water')Object.assign(options,{color:0x86eaff,transparent:true,opacity:.84,depthWrite:false});
+        materials.set(key,new THREE.MeshLambertMaterial(options));
+    }
     return materials.get(key);
 }
 export function createMutableGardenMaterial(color, surface = null) {

@@ -29,10 +29,10 @@ for(const [x,z] of [[l.level.stations.shop.x,l.level.stations.shop.z],[l.level.s
     assert.equal(overlappingFootprints({minX:l.tile.x+x-.45,maxX:l.tile.x+x+.45,minZ:l.tile.z+z-.45,maxZ:l.tile.z+z+.45},l.obstacles).length,0);
 }
 assert.equal(getFarmProgression(4).nextFarmId,5);
-assert.equal(evaluateExpansion(4,{fruit:19},250).eligible,false);
-assert.equal(evaluateExpansion(4,{fruit:20},249).eligible,false);
-assert.equal(evaluateExpansion(4,{fruit:20},250).eligible,true);
-assert.equal(evaluateExpansion(4,{fruit:20},250,true,true).eligible,false);
+assert.equal(evaluateExpansion(4,{fruit:19},175).eligible,false);
+assert.equal(evaluateExpansion(4,{fruit:20},174).eligible,false);
+assert.equal(evaluateExpansion(4,{fruit:20},175).eligible,true);
+assert.equal(evaluateExpansion(4,{fruit:20},175,true,true).eligible,false);
 assert.equal(getFarmProgression(5).nextFarmId,6);
 assert.equal(getFarmProgression(5).cost,350);
 assert.equal(getFarmProgression(5).objectives[0].target,15);

@@ -1,3 +1,4 @@
+import {closeGable} from './carpentry.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
 import { countrysideHeight } from './countryside-layout.js';
@@ -13,7 +14,7 @@ export function createCountrysideRural(parent) {
  function patch(x,z,w,d,color) {
   const geo=new THREE.PlaneGeometry(w,d,Math.ceil(w),Math.ceil(d)); geo.rotateX(-Math.PI/2); geo.translate(x,0,z);
   const pos=geo.attributes.position; for(let i=0;i<pos.count;i++) pos.setY(i,countrysideHeight(pos.getX(i),pos.getZ(i))+.12);
-  geo.computeVertexNormals(); group.add(new THREE.Mesh(geo,getGardenMaterial(color)));
+  geo.computeVertexNormals(); group.add(new THREE.Mesh(geo,getGardenMaterial(color,'soil')));
  }
  for(const s of ruralSites) {
   const {x,z}=s;
@@ -26,6 +27,8 @@ export function createCountrysideRural(parent) {
   const bx=x-6,bz=z-8, y=countrysideHeight(bx,bz);
   add(box,0x9c7957,bx,bz,8,2,6,-2,0,y);
   add(box,s.kind==='house'?0xe4c79a:0xb6503e,bx,bz,8,4,6,0,0,y);
+  const attic=new THREE.Group();attic.position.set(bx,y,bz);group.add(attic);
+  closeGable(attic,7.98,5.97,3.95,4.01,5.78);
   // Two sloped roof panels share box geometry.
   for(const sign of [-1,1]) add(box,0x70463c,bx+sign*2,bz,4.7,.28,6.6,4.76,0,y,-sign*.42);
   add(box,0x654638,bx,bz+3.04,2.3,2.7,.12,0,0,y);
@@ -33,6 +36,6 @@ export function createCountrysideRural(parent) {
   const sx=x+6,sz=z-8; add(round,0xc4b7a1,sx,sz,1.6,5,1.6,-.5); add(crown,0x8d918e,sx,sz,1.65,1,1.65,4.2);
   for(const side of [-1,1]) for(let i=0;i<8;i++) {const px=x-14+i*4,pz=z+8+side*8; add(box,0x9b754e,px,pz,.22,1.1,.22); if(i<7) add(box,0x9b754e,px+2,pz,4,.16,.16,.65);}
  }
- for(const {geo,color,matrices} of batches.values()) {const m=new THREE.InstancedMesh(geo,getGardenMaterial(color),matrices.length); matrices.forEach((v,i)=>m.setMatrixAt(i,v)); m.instanceMatrix.needsUpdate=true; m.computeBoundingSphere(); group.add(m);}
+ for(const {geo,color,matrices} of batches.values()) {const m=new THREE.InstancedMesh(geo,getGardenMaterial(color,geo===round?'bark':geo===crown?'canopy':'wood'),matrices.length); matrices.forEach((v,i)=>m.setMatrixAt(i,v)); m.instanceMatrix.needsUpdate=true; m.computeBoundingSphere(); group.add(m);}
  parent.add(group); return group;
 }

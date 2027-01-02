@@ -1,3 +1,5 @@
+import {sellingCrate} from './selling-crate.js';
+import {closeGable} from './carpentry.js';
 import * as THREE from 'three';
 import { createGarden } from './garden.js';
 import { farmFenceOpenings } from './fence-layout.js';
@@ -36,6 +38,7 @@ function createShed(parent){
         const roof=box(group,2.36,.18,3.90,0xb75a2d,'paint',side*1.15,3.13,0);
         roof.rotation.z=-side*.22;
     }
+    closeGable(group,4.15,3.34,2.65,2.91,3.37);
     box(group,4.16,.82,1.12,0xb77b42,'wood',0,.72,1.00);
     box(group,4.34,.13,1.32,0xe0ad69,'wood',0,1.20,1.00);
     // Small harvest crates remain entirely on the stand's counter.
@@ -72,13 +75,7 @@ export function createPumpkinFarm(parent,{chickenPreview=false}={}){
         const {bed,visual}=preparePumpkinBed(plot);
         beds.set(plot.id,bed);visuals.set(plot.id,visual);
     }
-    const paths=new THREE.Group();paths.name='Pumpkin Patch gravel corridors';garden.group.add(paths);
-    for(const path of layout.paths){
-        const mesh=box(paths,path.maxX-path.minX,.025,path.maxZ-path.minZ,0xe8cf97,'path',
-            (path.minX+path.maxX)/2-tile.x,.116,(path.minZ+path.maxZ)/2-tile.z);
-        mesh.name=path.id;
-    }
-    const shop=createShed(garden.group),waterStation=createWaterStation(garden.group,level.stations.water);
-    return {id:5,tile,definition,level,garden,obstacles,visuals,beds,paths,shop,waterStation,
+    const shop=sellingCrate(garden.group,5,{x:0,z:-8.8}),waterStation=createWaterStation(garden.group,level.stations.water);
+    return {id:5,tile,definition,level,garden,obstacles,visuals,beds,shop,waterStation,
         updatePumpkinVisuals(gameplay){for(const [id,visual] of visuals)visual.update(gameplay.getPlot(id));}};
 }

@@ -1,3 +1,5 @@
+import {batchFence,finishTimber} from './carpentry.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FENCE_POST } from './fence-layout.js';
 import * as THREE from 'three';
 import { getGardenMaterial } from './materials.js';
@@ -14,7 +16,7 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     scene.add(garden);
 
     const materials = {
-        grass: getGardenMaterial(0x82c94f, 'grass'),
+        grass: getGardenMaterial(0x81c958, 'grass'),
         base: getGardenMaterial(0x568b36),
         soil: getGardenMaterial(0x80502e, 'soil'),
         wood: getGardenMaterial(0xb77b42, 'wood'),
@@ -30,7 +32,7 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
         if (!geometryCache.has(key)) {
             geometryCache.set(
                 key,
-                new THREE.BoxGeometry(width, height, depth)
+                parent!==garden&&height===.36 ? new RoundedBoxGeometry(width,height,depth,1,.035) : new THREE.BoxGeometry(width, height, depth)
             );
         }
 
@@ -109,18 +111,18 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
     }
 
     // Fence construction.
+    const fence=new THREE.Group();
+    const capGeometry=new THREE.CylinderGeometry(.214,FENCE_POST.capWidth/Math.SQRT2,.16,4,1,false,Math.PI/4);
+    const cut=getGardenMaterial(0xf0be7e,'endgrain');
     function post(x, z) {
         box(
             FENCE_POST.width, 1.45, FENCE_POST.width,
             materials.wood,
-            x, 0.825, z
+            x, 0.825, z, fence
         );
-
-        box(
-            FENCE_POST.capWidth, 0.16, FENCE_POST.capWidth,
-            materials.woodLight,
-            x, 1.58, z
-        );
+        const cap=new THREE.Mesh(capGeometry,cut);
+        cap.position.set(x,1.58,z);
+        fence.add(cap);
     }
 
     function horizontalFence(start, end, z) {
@@ -136,7 +138,7 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
             box(
                 length, 0.18, 0.16,
                 materials.woodLight,
-                center, height, z
+                center, height, z, fence
             );
         }
     }
@@ -155,7 +157,7 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
             box(
                 0.16, 0.18, length,
                 materials.woodLight,
-                x, height, center
+                x, height, center, fence
             );
         }
     }
@@ -164,8 +166,9 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
         const opening = openings[direction] ?? defaultOpening;
 
         if (opening > 0) {
-            horizontalFence(-fenceX, -opening, z);
-            horizontalFence(opening, fenceX, z);
+            const center=direction==='north'?(openings.northCenter??0):0;
+            horizontalFence(-fenceX, center-opening, z);
+            horizontalFence(center+opening, fenceX, z);
         } else {
             horizontalFence(-fenceX, fenceX, z);
         }
@@ -189,9 +192,12 @@ export function createGarden(scene, config = LEVEL_ONE, openings = {}) {
 
     verticalSide('west', -fenceX);
     verticalSide('east', fenceX);
+    finishTimber(fence);
+    batchFence(garden,[...fence.children]);
 
     return {
         group: garden,
+        openings: {...openings},
         plots,
         bounds: {
             minX: -halfWidth + world.movementInset,

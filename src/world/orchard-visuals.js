@@ -4,6 +4,7 @@ import { orchardVisualState } from '../gameplay/orchard-visual-state.js';
 import { ORCHARD_CROP_DEFINITIONS } from '../data/orchard-crops.js';
 
 const box = new THREE.BoxGeometry(1,1,1);
+const trunkShape=new THREE.CylinderGeometry(.36,.5,1,8);
 const foliageShape = new THREE.DodecahedronGeometry(1,0);
 const fruitShape = new THREE.SphereGeometry(1,8,6);
 
@@ -28,10 +29,10 @@ export function createOrchardVisual(plot) {
         return m;
     }
     mesh(wet,box,0x50321e,'wetSoil',0,.002,0,2.38,.015,2.38);
-    mesh(parts.wood,box,0x8b5837,'bark',0,.97,0,.37,1.94,.37);
+    mesh(parts.wood,trunkShape,0x8b5837,'bark',0,.97,0,.37,1.94,.37);
     for (let i=0;i<4;i++) {
         const a=i*Math.PI/2, dx=Math.cos(a), dz=Math.sin(a);
-        const branch=mesh(parts.wood,box,0x96613c,'bark',dx*.29,1.53,dz*.29,.18,.89,.18);
+        const branch=mesh(parts.wood,trunkShape,0x96613c,'bark',dx*.29,1.53,dz*.29,.18,.89,.18);
         branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx*.8,1,dz*.8).normalize());
     }
     const palette=pear?[0x588c35,0x80a944,0x9ac653]:[0x367d38,0x509e3e,0x76b74a];
@@ -51,11 +52,11 @@ export function createOrchardVisual(plot) {
                 x+Math.cos(angle)*.085,y+Math.sin(angle)*.085,z,.067,.065,.055);
         }
         mesh(parts.flowers,fruitShape,0xeac84e,null,x,y,z+.035,.05,.05,.05);
-        mesh(parts.unripe,fruitShape,0x93bb50,null,x,y,z,.105,.13,.105);
+        mesh(parts.unripe,fruitShape,0x93bb50,'fruit',x,y,z,.105,.13,.105);
         const unit=new THREE.Group(); unit.name='fruit-'+(i+1); parts.ripe.add(unit);
         unit.position.set(x,y,z);
-        mesh(unit,fruitShape,pear?0xb8d45d:0xd93832,null,0,0,0,.21,pear?.22:.20,.20);
-        if (pear) mesh(unit,fruitShape,0xb8d45d,null,0,.19,0,.13,.17,.13);
+        mesh(unit,fruitShape,pear?0xb8d45d:0xd93832,'fruit',0,0,0,.21,pear?.22:.20,.20);
+        if (pear) mesh(unit,fruitShape,0xb8d45d,'fruit',0,.19,0,.13,.17,.13);
         mesh(unit,box,0x69472d,'wood',0,pear?.36:.21,0,.05,.12,.05);
         const leaf=mesh(unit,fruitShape,0x4b943d,'leaf',.09,pear?.34:.23,0,.105,.035,.055);
         leaf.rotation.z=.3;

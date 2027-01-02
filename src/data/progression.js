@@ -1,22 +1,22 @@
 const definitions = [
-    [1, 50, [['carrots', 15, 'Harvest carrots']]],
-    [2, 100, [['vegetables', 10, 'Harvest vegetables']]],
-    [3, 175, [['berries', 15, 'Harvest berries']]],
-    [4, 250, [['fruit', 20, 'Harvest fruit']]],
+    [1, 75, [['carrots', 15, 'Harvest carrots']]],
+    [2, 125, [['vegetables', 10, 'Harvest vegetables']]],
+    [3, 100, [['berries', 15, 'Harvest berries']]],
+    [4, 175, [['fruit', 20, 'Harvest fruit']]],
     [5, 350, [['largeCrops', 15, 'Harvest pumpkins and corn']]],
-    [6, 450, [['eggs', 20, 'Collect chicken eggs']]],
-    [7, 550, [['duckEggs', 25, 'Collect duck eggs']]],
-    [8, 700, [
+    [6, 175, [['eggs', 20, 'Collect chicken eggs']]],
+    [7, 275, [['duckEggs', 25, 'Collect duck eggs']]],
+    [8, 250, [
         ['carrots', 20, 'Harvest carrots'],
         ['rabbitCare', 10, 'Care for rabbits']
     ]],
-    [9, 850, [['wool', 25, 'Collect wool']]],
-    [10, 1000, [['pigCare', 30, 'Care for pigs']]],
-    [11, 1250, [['milk', 30, 'Collect milk']]],
-    [12, 1500, [['horseCare', 35, 'Care for horses']]],
-    [13, 1800, [['tropicalFruit', 40, 'Harvest tropical fruit']]],
-    [14, 2000, [['gorillaClues', 5, 'Discover gorilla clues']]],
-    [15, 0, [['gorillaVictory', 1, 'Defeat the rude gorilla']]]
+    [9, 300, [['wool', 25, 'Collect wool']]],
+    [10, 350, [['pigCare', 30, 'Collect pig compost']]],
+    [11, 600, [['milk', 30, 'Collect milk']]],
+    [12, 850, [['horseCare', 35, 'Brush horses for horse hair bundles']]],
+    [13, 950, [['tropicalFruit', 40, 'Harvest tropical fruit']]],
+    [14, 1000, [['gorillaClues', 5, 'Discover gorilla clues']]],
+    [15, 0, [['gorillaVictory', 1, 'Restore the garden and harvest together']]]
 ];
 
 export const FARM_PROGRESSION = Object.freeze(

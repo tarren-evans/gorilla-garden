@@ -1,3 +1,4 @@
+import {yardDistance,rise} from './homestead-layout.js';
 import { waterTerrain, nearRiverTerrain } from './countryside-water-layout.js';
 import { WORLD_BOUNDS } from './registry.js';
 import { CONNECTION_SETTINGS } from './connections.js';
@@ -12,9 +13,10 @@ export function countrysideHeight(x, z) {
     const dz = Math.max(WORLD_BOUNDS.minZ - z, 0, z - WORLD_BOUNDS.maxZ);
     const distance = Math.hypot(dx, dz);
     const t = Math.min(1, Math.max(0, (distance - 3) / 32));
-    const blend = t * t * (3 - 2 * t);
+    const apron=Math.min(1,Math.max(0,(yardDistance(x,z)-3)/8));
+    const blend = t * t * (3 - 2 * t)*apron*apron*(3-2*apron);
     const hills = 4.5 + 2.2 * Math.sin(x * .075 + z * .035) + 1.8 * Math.cos(z * .095 - x * .025);
-    return nearRiverTerrain(x,z,waterTerrain(x,z,COUNTRYSIDE.baseY + blend * hills));
+    return nearRiverTerrain(x,z,waterTerrain(x,z,COUNTRYSIDE.baseY + blend * hills + (z < -16 ? (1-apron*apron*(3-2*apron))*rise(x) : 0)));
 }
 export function countrysideGrid() {
     const { margin, step } = COUNTRYSIDE;
